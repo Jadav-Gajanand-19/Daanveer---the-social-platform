@@ -2,23 +2,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart'; // For input formatters
 import 'dart:io'; // For the File type from image_picker
-import '../../../models/donation_model.dart';
 import '../../../providers/donation_provider.dart';
 import '../../../providers/geolocator_provider.dart';
-import '../../../providers/image_provider.dart'; // NEW
-import '../../../models/user_model.dart';
+import '../../../providers/image_provider.dart';
 import '../../../providers/user_provider.dart';
 import '../auth/login_screen.dart' show customPrimary;
 
+enum DonationCategory { food, clothes, books, medical, other }
 
 class CreateDonationScreen extends ConsumerStatefulWidget {
   const CreateDonationScreen({super.key});
 
   @override
-  ConsumerState<CreateDonationScreen> createState() => _CreateDonationScreenState();
+  ConsumerState<CreateDonationScreen> createState() =>
+      _CreateDonationScreenState();
 }
 
 class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
@@ -30,13 +29,12 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
   DonationCategory _selectedCategory = DonationCategory.food;
   bool _requiresPickup = true;
   bool _isLoading = false;
-  
+
   // State for Image Management
   final List<File> _selectedImages = []; // Stores local file paths
-  
+
   // State to hold location data once fetched
   Position? _currentPosition;
-  GeoPoint? _currentGeoPoint;
 
   @override
   void initState() {
@@ -52,51 +50,58 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
     super.dispose();
   }
 
-  // --- Location Handling (remains the same) ---
+  // --- Location Handling ---
   void _fetchInitialLocation() async {
     final locationAsync = ref.read(userLocationProvider);
-    
+
     locationAsync.whenData((position) {
       if (mounted) {
         setState(() {
           _currentPosition = position;
-          _currentGeoPoint = GeolocatorService.toGeoPoint(position);
           // Placeholder Address: In a real app, this is filled via Geocoding API
-          _addressController.text = "Location Ready: Tap to update address"; 
+          _addressController.text = "Location Ready: Tap to update address";
         });
       }
     });
   }
 
-  // --- Image Handling (NEW LOGIC) ---
+  // --- Image Handling ---
   void _pickImages() async {
     final imageService = ref.read(imageServiceProvider);
-    
+
     // We allow only one image for simplicity in the hackathon, but logic can handle multiple
-    final File? pickedFile = await imageService.pickImage(); 
-    
+    final File? pickedFile = await imageService.pickImage();
+
     if (pickedFile != null && mounted) {
       setState(() {
         _selectedImages.add(pickedFile);
       });
       // For hackathon: Show snackbar confirmation
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Image added: ${_selectedImages.length} photo(s) selected.')),
+        SnackBar(
+          content: Text(
+            'Image added: ${_selectedImages.length} photo(s) selected.',
+          ),
+        ),
       );
     }
   }
 
-  // --- Submission Logic (UPDATED) ---
+  // --- Submission Logic ---
   Future<void> _submitDonation() async {
-    if (!_formKey.currentState!.validate() || _currentGeoPoint == null) {
+    if (!_formKey.currentState!.validate() || _currentPosition == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please complete all fields and wait for location.')),
+        const SnackBar(
+          content: Text('Please complete all fields and wait for location.'),
+        ),
       );
       return;
     }
     if (_selectedImages.isEmpty) {
-       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please add at least one photo of the donation.')),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please add at least one photo of the donation.'),
+        ),
       );
       return;
     }
@@ -107,42 +112,52 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
 
     try {
       final userModel = ref.read(currentUserProvider).value;
-      if (userModel == null || userModel.role != UserRole.donor) {
+      final role = userModel?['role']?.toString() ?? '';
+
+      if (userModel == null || role != 'donor') {
         throw Exception('User role not authorized for donation creation.');
       }
-      
+
+      final userId = userModel['id']?.toString() ?? '';
+
       final imageService = ref.read(imageServiceProvider);
-      
+
       // 1. UPLOAD IMAGES TO FIREBASE STORAGE
       final List<String> uploadedUrls = [];
       for (final imageFile in _selectedImages) {
-        final url = await imageService.uploadDonationImage(imageFile, userModel.uid);
+        final url = await imageService.uploadDonationImage(imageFile, userId);
         uploadedUrls.add(url);
       }
-      
-      // 2. CREATE FIRESTORE MODEL
-      final newDonation = DonationModel(
-        id: '', 
-        donorId: userModel.uid,
-        pickupLocation: _currentGeoPoint!,
-        pickupAddress: _addressController.text.trim(),
-        category: _selectedCategory,
-        description: _descriptionController.text.trim(),
-        quantity: int.parse(_quantityController.text.trim()),
-        imageUrls: uploadedUrls, // Use the real uploaded URLs
-        requiresPickup: _requiresPickup,
-        createdAt: DateTime.now(),
-      );
 
-      // 3. SUBMIT TO FIRESTORE
+      // 2. CREATE MAP DATA FOR SUPABASE
+      final newDonation = {
+        'donor_id': userId,
+        'latitude': _currentPosition!.latitude,
+        'longitude': _currentPosition!.longitude,
+        'pickup_address': _addressController.text.trim(),
+        'category': _selectedCategory
+            .toString()
+            .split('.')
+            .last, // 'food', 'clothes' etc
+        'description': _descriptionController.text.trim(),
+        'quantity': int.parse(_quantityController.text.trim()),
+        'image_urls': uploadedUrls,
+        'requires_pickup': _requiresPickup,
+        'status': 'pending', // Default status
+        'created_at': DateTime.now().toIso8601String(),
+      };
+
+      // 3. SUBMIT TO SUPABASE
       final donationService = ref.read(donationServiceProvider);
-      await donationService.createDonationRequest(newDonation);
+      await donationService.createDonation(newDonation);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Donation Request Submitted! Matching with NGOs...')),
+          const SnackBar(
+            content: Text('Donation Request Submitted! Matching with NGOs...'),
+          ),
         );
-        Navigator.of(context).pop(); 
+        Navigator.of(context).pop();
       }
     } catch (e) {
       if (mounted) {
@@ -158,7 +173,6 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
       }
     }
   }
-
 
   // --- UI Build Method ---
   @override
@@ -181,7 +195,10 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               // --- 1. Category Selector ---
-              const Text('What are you donating?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const Text(
+                'What are you donating?',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 10),
               _buildCategoryChips(),
               const SizedBox(height: 25),
@@ -191,10 +208,13 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                 controller: _descriptionController,
                 maxLines: 3,
                 decoration: _buildInputDecoration(
-                  labelText: 'Brief Description of items (e.g., 2 boxes of clothes, books for ages 5-10)',
+                  labelText:
+                      'Brief Description of items (e.g., 2 boxes of clothes, books for ages 5-10)',
                   icon: Icons.description,
                 ),
-                validator: (value) => value == null || value.isEmpty ? 'Description is required.' : null,
+                validator: (value) => value == null || value.isEmpty
+                    ? 'Description is required.'
+                    : null,
               ),
               const SizedBox(height: 25),
 
@@ -211,7 +231,10 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                         labelText: 'Quantity/Count',
                         icon: Icons.numbers,
                       ),
-                      validator: (value) => value == null || int.tryParse(value) == null ? 'Valid quantity required.' : null,
+                      validator: (value) =>
+                          value == null || int.tryParse(value) == null
+                          ? 'Valid quantity required.'
+                          : null,
                     ),
                   ),
                   const SizedBox(width: 15),
@@ -219,7 +242,7 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                   _buildImagePickerButton(),
                 ],
               ),
-              
+
               // Display Selected Images
               if (_selectedImages.isNotEmpty)
                 Padding(
@@ -236,17 +259,22 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
-                                child: Image.file(_selectedImages[index], 
-                                  width: 80, 
-                                  height: 80, 
-                                  fit: BoxFit.cover
+                                child: Image.file(
+                                  _selectedImages[index],
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                               Positioned(
                                 top: -5,
                                 right: -5,
                                 child: IconButton(
-                                  icon: const Icon(Icons.cancel, color: Colors.red, size: 20),
+                                  icon: const Icon(
+                                    Icons.cancel,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
                                   onPressed: () {
                                     setState(() {
                                       _selectedImages.removeAt(index);
@@ -261,15 +289,21 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                     ),
                   ),
                 ),
-                
+
               const SizedBox(height: 30),
 
               // --- 4. Location Status & Address ---
-              const Text('Pickup/Drop-off Location', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const Text(
+                'Pickup/Drop-off Location',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 10),
               locationAsync.when(
                 loading: () => const LinearProgressIndicator(),
-                error: (err, stack) => Text('Location Error: ${err.toString()}', style: const TextStyle(color: Colors.red)),
+                error: (err, stack) => Text(
+                  'Location Error: ${err.toString()}',
+                  style: const TextStyle(color: Colors.red),
+                ),
                 data: (position) {
                   return Column(
                     children: [
@@ -281,14 +315,23 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                           icon: Icons.location_on,
                           suffixIcon: IconButton(
                             icon: const Icon(Icons.map, color: Colors.grey),
-                            onPressed: () { /* TODO: Implement Map Picker here */ },
-                          )
+                            onPressed: () {
+                              /* TODO: Implement Map Picker here */
+                            },
+                          ),
                         ),
-                        validator: (value) => value == null || value.isEmpty ? 'Location address is required.' : null,
+                        validator: (value) => value == null || value.isEmpty
+                            ? 'Location address is required.'
+                            : null,
                       ),
                       const SizedBox(height: 10),
-                      Text('GPS: ${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)}',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                      Text(
+                        'GPS: ${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
                     ],
                   );
                 },
@@ -299,7 +342,10 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Do you require a pickup?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const Text(
+                    'Do you require a pickup?',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
                   Switch(
                     value: _requiresPickup,
                     onChanged: (bool value) {
@@ -312,7 +358,7 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                 ],
               ),
               const SizedBox(height: 40),
-              
+
               // --- 6. Submit Button ---
               ElevatedButton(
                 onPressed: _isLoading ? null : _submitDonation,
@@ -320,11 +366,19 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                   backgroundColor: customPrimary,
                   foregroundColor: Colors.white,
                   minimumSize: const Size(double.infinity, 56),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: _isLoading
                     ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('Submit Donation Request', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    : const Text(
+                        'Submit Donation Request',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ],
           ),
@@ -335,13 +389,20 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
 
   // --- Helper Widgets ---
 
-  InputDecoration _buildInputDecoration({required String labelText, required IconData icon, Widget? suffixIcon}) {
+  InputDecoration _buildInputDecoration({
+    required String labelText,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
     return InputDecoration(
       labelText: labelText,
       prefixIcon: Icon(icon, color: customPrimary),
       suffixIcon: suffixIcon,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: customPrimary, width: 2)),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: customPrimary, width: 2),
+      ),
     );
   }
 
@@ -353,7 +414,10 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
         final categoryName = category.toString().split('.').last;
         final isSelected = _selectedCategory == category;
         return FilterChip(
-          label: Text(categoryName.substring(0, 1).toUpperCase() + categoryName.substring(1)),
+          label: Text(
+            categoryName.substring(0, 1).toUpperCase() +
+                categoryName.substring(1),
+          ),
           selected: isSelected,
           onSelected: (selected) {
             setState(() {
@@ -392,13 +456,26 @@ class _CreateDonationScreenState extends ConsumerState<CreateDonationScreen> {
                 children: [
                   Icon(Icons.camera_alt, color: customPrimary, size: 18),
                   const SizedBox(width: 4),
-                  Text('Add Photos', style: TextStyle(color: customPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                  Text(
+                    'Add Photos',
+                    style: TextStyle(
+                      color: customPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             if (_selectedImages.isNotEmpty)
-              Text('${_selectedImages.length} Photo(s) Added', 
+              Text(
+                '${_selectedImages.length} Photo(s) Added',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: customPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                style: TextStyle(
+                  color: customPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
           ],
         ),
       ),

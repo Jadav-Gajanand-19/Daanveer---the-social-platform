@@ -1,5 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+// lib/providers/chat_provider.dart
+// Now using Supabase for chat
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 // --- MODEL ---
 class MessageModel {
@@ -8,7 +10,7 @@ class MessageModel {
   final String senderName;
   final String text;
   final DateTime timestamp;
-  final bool isSystemMessage; // For "User joined" etc.
+  final bool isSystemMessage;
 
   MessageModel({
     required this.id,
@@ -19,58 +21,71 @@ class MessageModel {
     this.isSystemMessage = false,
   });
 
-  factory MessageModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  factory MessageModel.fromMap(Map<String, dynamic> data) {
     return MessageModel(
-      id: doc.id,
-      senderId: data['senderId'] ?? '',
-      senderName: data['senderName'] ?? 'Unknown',
+      id: data['id'] ?? '',
+      senderId: data['sender_id'] ?? '',
+      senderName: data['sender_name'] ?? 'Unknown',
       text: data['text'] ?? '',
-      timestamp: (data['timestamp'] as Timestamp).toDate(),
-      isSystemMessage: data['isSystemMessage'] ?? false,
+      timestamp: DateTime.parse(
+        data['created_at'] ?? DateTime.now().toIso8601String(),
+      ),
+      isSystemMessage: data['is_system_message'] ?? false,
     );
   }
 
-  Map<String, dynamic> toFirestore() {
+  Map<String, dynamic> toMap() {
     return {
-      'senderId': senderId,
-      'senderName': senderName,
+      'sender_id': senderId,
+      'sender_name': senderName,
       'text': text,
-      'timestamp': Timestamp.fromDate(timestamp),
-      'isSystemMessage': isSystemMessage,
+      'is_system_message': isSystemMessage,
+      'created_at': timestamp.toIso8601String(),
     };
   }
 }
 
 // --- SERVICE ---
 class ChatService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final SupabaseClient _supabase;
+
+  ChatService({SupabaseClient? supabase})
+    : _supabase = supabase ?? Supabase.instance.client;
 
   // Send Message
   Future<void> sendMessage(String communityId, MessageModel message) async {
-    await _firestore
-        .collection('communities')
-        .doc(communityId)
-        .collection('messages')
-        .add(message.toFirestore());
+    final data = message.toMap();
+    data['community_id'] = communityId;
+
+    await _supabase.from('messages').insert(data);
   }
 
   // Stream Messages
   Stream<List<MessageModel>> getMessages(String communityId) {
-    return _firestore
-        .collection('communities')
-        .doc(communityId)
-        .collection('messages')
-        .orderBy('timestamp', descending: false)
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs.map((doc) => MessageModel.fromFirestore(doc)).toList();
-    });
+    return _supabase
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('community_id', communityId)
+        .order('created_at', ascending: true)
+        .map((list) => list.map((m) => MessageModel.fromMap(m)).toList());
+  }
+
+  // Get Messages (Future)
+  Future<List<MessageModel>> getMessagesOnce(String communityId) async {
+    final response = await _supabase
+        .from('messages')
+        .select()
+        .eq('community_id', communityId)
+        .order('created_at', ascending: true);
+
+    return (response as List).map((m) => MessageModel.fromMap(m)).toList();
   }
 }
 
 final chatServiceProvider = Provider<ChatService>((ref) => ChatService());
 
-final communityChatProvider = StreamProvider.family<List<MessageModel>, String>((ref, communityId) {
-  return ref.watch(chatServiceProvider).getMessages(communityId);
-});
+final communityChatProvider = StreamProvider.family<List<MessageModel>, String>(
+  (ref, communityId) {
+    return ref.watch(chatServiceProvider).getMessages(communityId);
+  },
+);

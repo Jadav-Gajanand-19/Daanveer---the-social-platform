@@ -1,73 +1,171 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+// lib/providers/donation_provider.dart
+// Now using Supabase for donations
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../models/donation_model.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class DonationService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final SupabaseClient _supabase;
+
+  DonationService({SupabaseClient? supabase})
+    : _supabase = supabase ?? Supabase.instance.client;
 
   // Create new donation
-  Future<void> createDonation(DonationModel donation) async {
-    // If id is empty, let Firestore generate one, but it's better to use set with a generated ID if we generate it in the service
-    // Here we'll just add it to the collection
-    await _firestore.collection('donations').add(donation.toFirestore());
+  Future<Map<String, dynamic>> createDonation(
+    Map<String, dynamic> donation,
+  ) async {
+    donation['created_at'] = DateTime.now().toIso8601String();
+    donation['updated_at'] = DateTime.now().toIso8601String();
+
+    final response = await _supabase
+        .from('donations')
+        .insert(donation)
+        .select()
+        .single();
+
+    return response;
   }
 
   // Get donations for a specific donor
-  Stream<List<DonationModel>> getDonorDonations(String donorId) {
-    return _firestore
-        .collection('donations')
-        .where('donorId', isEqualTo: donorId)
-        // .orderBy('createdAt', descending: true) // Requires index, doing client-side sort instead
-        .snapshots()
-        .map((snapshot) {
-      final donations = snapshot.docs.map((doc) => DonationModel.fromFirestore(doc)).toList();
-      donations.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // Sort by date desc
-      return donations;
-    });
+  Stream<List<Map<String, dynamic>>> getDonorDonationsStream(String donorId) {
+    return _supabase
+        .from('donations')
+        .stream(primaryKey: ['id'])
+        .eq('donor_id', donorId)
+        .order('created_at', ascending: false);
   }
 
-  // Get total donation count for a donor (for Stats)
+  // Get donations for a specific donor (Future)
+  Future<List<Map<String, dynamic>>> getDonorDonations(String donorId) async {
+    final response = await _supabase
+        .from('donations')
+        .select()
+        .eq('donor_id', donorId)
+        .order('created_at', ascending: false);
+
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  // Get total donation count for a donor
   Future<int> getDonorDonationCount(String donorId) async {
-    final snapshot = await _firestore
-        .collection('donations')
-        .where('donorId', isEqualTo: donorId)
-        .count()
-        .get();
-    return snapshot.count ?? 0;
+    final response = await _supabase
+        .from('donations')
+        .select('id')
+        .eq('donor_id', donorId);
+
+    return (response as List).length;
   }
 
-  // Update Donation Status
-  Future<void> updateDonationStatus(String donationId, DonationStatus status, {String? ngoId}) async {
-    final Map<String, dynamic> updates = {
-      'status': status.toString().split('.').last,
-      'updatedAt': FieldValue.serverTimestamp(),
+  // Get pending donations (for NGOs to see)
+  Stream<List<Map<String, dynamic>>> getPendingDonationsStream() {
+    return _supabase
+        .from('donations')
+        .stream(primaryKey: ['id'])
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+  }
+
+  // Get pending donations (Future)
+  Future<List<Map<String, dynamic>>> getPendingDonations() async {
+    final response = await _supabase
+        .from('donations')
+        .select()
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  // Get donations accepted by a specific NGO
+  Future<List<Map<String, dynamic>>> getNgoDonations(String ngoId) async {
+    final response = await _supabase
+        .from('donations')
+        .select()
+        .eq('ngo_id', ngoId)
+        .order('created_at', ascending: false);
+
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  // Update donation status
+  Future<void> updateDonationStatus(
+    String donationId,
+    String status, {
+    String? ngoId,
+  }) async {
+    final updates = <String, dynamic>{
+      'status': status,
+      'updated_at': DateTime.now().toIso8601String(),
     };
+
     if (ngoId != null) {
-      updates['ngoId'] = ngoId;
+      updates['ngo_id'] = ngoId;
     }
-    await _firestore.collection('donations').doc(donationId).update(updates);
+
+    await _supabase.from('donations').update(updates).eq('id', donationId);
+  }
+
+  // Accept donation (NGO)
+  Future<void> acceptDonation(String donationId, String ngoId) async {
+    await updateDonationStatus(donationId, 'accepted', ngoId: ngoId);
+  }
+
+  // Mark donation as picked up
+  Future<void> markAsPickedUp(String donationId) async {
+    await updateDonationStatus(donationId, 'picked_up');
+  }
+
+  // Mark donation as completed
+  Future<void> completeDonation(String donationId) async {
+    await updateDonationStatus(donationId, 'completed');
+  }
+
+  // Cancel donation
+  Future<void> cancelDonation(String donationId) async {
+    await updateDonationStatus(donationId, 'cancelled');
+  }
+
+  // Delete donation
+  Future<void> deleteDonation(String donationId) async {
+    await _supabase.from('donations').delete().eq('id', donationId);
   }
 }
 
-final donationServiceProvider = Provider<DonationService>((ref) => DonationService());
+// Providers
+final donationServiceProvider = Provider<DonationService>(
+  (ref) => DonationService(),
+);
 
-final donorDonationsProvider = StreamProvider.family<List<DonationModel>, String>((ref, donorId) {
-  return ref.watch(donationServiceProvider).getDonorDonations(donorId);
-});
+final donorDonationsProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, donorId) {
+      return ref.watch(donationServiceProvider).getDonorDonations(donorId);
+    });
 
-final donorDonationCountProvider = FutureProvider.family<int, String>((ref, donorId) {
+final donorDonationsStreamProvider =
+    StreamProvider.family<List<Map<String, dynamic>>, String>((ref, donorId) {
+      return ref
+          .watch(donationServiceProvider)
+          .getDonorDonationsStream(donorId);
+    });
+
+final donorDonationCountProvider = FutureProvider.family<int, String>((
+  ref,
+  donorId,
+) {
   return ref.watch(donationServiceProvider).getDonorDonationCount(donorId);
 });
 
-final pendingDonationsProvider = StreamProvider<List<DonationModel>>((ref) {
-  return FirebaseFirestore.instance
-      .collection('donations')
-      .where('status', isEqualTo: 'pending')
-      //.orderBy('createdAt', descending: true) // Moved to client-side sort
-      .snapshots()
-      .map((snapshot) {
-        final donations = snapshot.docs.map((doc) => DonationModel.fromFirestore(doc)).toList();
-        donations.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return donations;
-      });
+final pendingDonationsProvider = FutureProvider<List<Map<String, dynamic>>>((
+  ref,
+) {
+  return ref.watch(donationServiceProvider).getPendingDonations();
 });
+
+final pendingDonationsStreamProvider =
+    StreamProvider<List<Map<String, dynamic>>>((ref) {
+      return ref.watch(donationServiceProvider).getPendingDonationsStream();
+    });
+
+final ngoDonationsProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, ngoId) {
+      return ref.watch(donationServiceProvider).getNgoDonations(ngoId);
+    });

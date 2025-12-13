@@ -1,27 +1,23 @@
 // lib/screens/auth/otp_verification_screen.dart
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 import 'login_screen.dart' show customPrimary;
 import '../../widgets/success_dialog.dart';
+import '../../services/supabase_auth_service.dart';
+import 'role_registration_screen.dart';
 
 class OtpVerificationScreen extends ConsumerStatefulWidget {
-  final String verificationId;
   final String phoneNumber;
 
-  const OtpVerificationScreen({
-    super.key,
-    required this.verificationId,
-    required this.phoneNumber,
-    this.confirmationResult,
-  });
-
-  final ConfirmationResult? confirmationResult;
+  const OtpVerificationScreen({super.key, required this.phoneNumber});
 
   @override
-  ConsumerState<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
+  ConsumerState<OtpVerificationScreen> createState() =>
+      _OtpVerificationScreenState();
 }
 
 class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
@@ -30,12 +26,15 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
 
   bool _isLoading = false;
   String _errorMessage = '';
-  
+
+  // Supabase Auth Service
+  final _supabaseAuth = SupabaseAuthService();
+
   // Resend Timer Logic
   int _resendSeconds = 60;
   Timer? _timer;
   bool get _canResend => _resendSeconds == 0;
-  
+
   @override
   void initState() {
     super.initState();
@@ -62,7 +61,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     super.dispose();
   }
 
-  // --- Core Firebase Logic: Sign In with OTP ---
+  // --- Core Supabase Logic: Verify OTP ---
   Future<void> _verifyOtp() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -74,44 +73,121 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     });
 
     try {
-      if (widget.confirmationResult != null) {
-        // Web Flow
-        await widget.confirmationResult!.confirm(_otpController.text.trim());
+      // Verify OTP via Supabase
+      final response = await _supabaseAuth.verifyOtp(
+        phoneNumber: widget.phoneNumber,
+        otpCode: _otpController.text.trim(),
+      );
+
+      if (response.user != null) {
+        // OTP verified successfully via Supabase
+        // Create/update user in Firestore and sign in to Firebase
+        final userExists = await _createOrUpdateFirebaseUser(response.user!.id);
+
+        if (mounted) {
+          showSuccessDialog(
+            context,
+            message: 'Verification successful!',
+            onCompleted: () {
+              // Navigate to role registration if new user, otherwise AuthChecker will handle it
+              if (!userExists) {
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (_) => const RoleRegistrationScreen(),
+                  ),
+                  (route) => false,
+                );
+              } else {
+                // Pop to root and let AuthChecker handle navigation
+                Navigator.of(context).popUntil((route) => route.isFirst);
+              }
+            },
+          );
+        }
       } else {
-        // Mobile Flow
-        final PhoneAuthCredential credential = PhoneAuthProvider.credential(
-          verificationId: widget.verificationId,
-          smsCode: _otpController.text.trim(),
-        );
-        await FirebaseAuth.instance.signInWithCredential(credential);
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Verification failed. Please try again.';
+        });
       }
-      
-      // 3. Success: AuthChecker in main.dart will handle navigation.
-      if (mounted) {
-         showSuccessDialog(
-           context,
-           message: 'Verification successful!',
-           onCompleted: () {
-             Navigator.of(context).popUntil((route) => route.isFirst);
-           },
-         );
-      }
-      
-    } on FirebaseAuthException catch (e) {
+    } catch (e) {
       String message = 'Invalid code. Please try again.';
-      if (e.code == 'invalid-verification-code') {
+      if (e.toString().contains('invalid')) {
         message = 'The verification code entered is incorrect.';
+      } else if (e.toString().contains('expired')) {
+        message =
+            'The verification code has expired. Please request a new one.';
       }
-      
+
       setState(() {
         _isLoading = false;
         _errorMessage = message;
       });
+    }
+  }
+
+  // Create or update Firebase user and sign in
+  Future<bool> _createOrUpdateFirebaseUser(String supabaseUserId) async {
+    try {
+      final firestore = FirebaseFirestore.instance;
+      final firebaseAuth = firebase_auth.FirebaseAuth.instance;
+
+      // Sign in anonymously to Firebase to get a UID
+      firebase_auth.UserCredential credential;
+      if (firebaseAuth.currentUser == null) {
+        credential = await firebaseAuth.signInAnonymously();
+      } else {
+        // User is already signed in
+        return true;
+      }
+
+      final firebaseUid = credential.user!.uid;
+
+      // Check if user already exists in Firestore by phone
+      final existingUserQuery = await firestore
+          .collection('users')
+          .where('phone', isEqualTo: widget.phoneNumber)
+          .limit(1)
+          .get();
+
+      if (existingUserQuery.docs.isNotEmpty) {
+        // User exists - update with new Firebase UID if needed
+        final userDoc = existingUserQuery.docs.first;
+        await firestore.collection('users').doc(userDoc.id).update({
+          'uid': firebaseUid,
+          'lastLoginAt': FieldValue.serverTimestamp(),
+        });
+        return true;
+      }
+
+      // Check if user exists by Firebase UID
+      final userDoc = await firestore
+          .collection('users')
+          .doc(firebaseUid)
+          .get();
+
+      if (userDoc.exists) {
+        // Update existing user
+        await firestore.collection('users').doc(firebaseUid).update({
+          'phone': widget.phoneNumber,
+          'supabaseId': supabaseUserId,
+          'lastLoginAt': FieldValue.serverTimestamp(),
+        });
+        return true;
+      } else {
+        // Create new user document
+        await firestore.collection('users').doc(firebaseUid).set({
+          'uid': firebaseUid,
+          'phone': widget.phoneNumber,
+          'supabaseId': supabaseUserId,
+          'role': 'unassigned',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return false; // New user
+      }
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'An unexpected error occurred.';
-      });
+      print('Error creating/updating Firebase user: $e');
+      rethrow;
     }
   }
 
@@ -124,33 +200,30 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       _errorMessage = '';
     });
 
-    await FirebaseAuth.instance.verifyPhoneNumber(
-      phoneNumber: widget.phoneNumber,
-      verificationCompleted: (c) {},
-      verificationFailed: (e) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = e.message ?? 'Resend failed.';
-        });
-      },
-      codeSent: (newVerificationId, resendToken) {
-        setState(() {
-          _isLoading = false;
-          _startTimer(); // Restart the timer
-          // Replace the current screen with a new one carrying the new verificationId
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (_) => OtpVerificationScreen(
-                verificationId: newVerificationId,
-                phoneNumber: widget.phoneNumber,
-              ),
-            ),
-          );
-        });
-      },
-      codeAutoRetrievalTimeout: (vId) {},
-      timeout: const Duration(seconds: 60),
-    );
+    try {
+      await _supabaseAuth.resendOtp(widget.phoneNumber);
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      // Restart the timer
+      _startTimer();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('OTP resent successfully!'),
+            backgroundColor: Color(0xFF00A86B),
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Failed to resend OTP. Please try again.';
+      });
+    }
   }
 
   @override
@@ -160,7 +233,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 32.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -172,9 +248,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
-                
+
                 const SizedBox(height: 30),
-                
+
                 Text(
                   'Verify Your\nNumber',
                   style: Theme.of(context).textTheme.headlineMedium!.copyWith(
@@ -184,7 +260,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                
+
                 Text.rich(
                   TextSpan(
                     text: 'Enter the 6-digit code sent to ',
@@ -192,13 +268,49 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     children: [
                       TextSpan(
                         text: widget.phoneNumber,
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                
-                const SizedBox(height: 50),
+
+                const SizedBox(height: 16),
+
+                // Supabase Badge
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF3ECF8E).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Icon(
+                        Icons.verified_user,
+                        size: 16,
+                        color: Color(0xFF3ECF8E),
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Secured by Supabase',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF3ECF8E),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 40),
 
                 // --- OTP Input Field (Styled) ---
                 Form(
@@ -208,18 +320,37 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     maxLength: 6,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 20),
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 20,
+                    ),
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly,
                       LengthLimitingTextInputFormatter(6),
                     ],
                     decoration: InputDecoration(
                       hintText: '• • • • • •',
-                      hintStyle: TextStyle(letterSpacing: 18, color: Colors.grey.shade400),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+                      hintStyle: TextStyle(
+                        letterSpacing: 18,
+                        color: Colors.grey.shade400,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 20,
+                        horizontal: 10,
+                      ),
                       counterText: '',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16.0), borderSide: BorderSide(color: Colors.grey.shade300, width: 2)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16.0), borderSide: BorderSide(color: customPrimary, width: 3)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16.0),
+                        borderSide: BorderSide(
+                          color: Colors.grey.shade300,
+                          width: 2,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16.0),
+                        borderSide: BorderSide(color: customPrimary, width: 3),
+                      ),
                     ),
                     validator: (value) {
                       if (value == null || value.length != 6) {
@@ -229,31 +360,41 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     },
                   ),
                 ),
-                
+
                 if (_errorMessage.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 20),
                     child: Text(
                       _errorMessage,
-                      style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.bold,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
-                  
+
                 const SizedBox(height: 40),
 
                 // --- Resend Timer & Link ---
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const Text('Didn\'t receive the code?', style: TextStyle(fontSize: 14, color: Colors.grey)),
+                    const Text(
+                      'Didn\'t receive the code?',
+                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                    ),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          _canResend ? 'Code ready.' : 'Resend in 0:${_resendSeconds.toString().padLeft(2, '0')}',
-                          style: TextStyle(color: _canResend ? customPrimary : Colors.grey),
+                          _canResend
+                              ? 'Code ready.'
+                              : 'Resend in 0:${_resendSeconds.toString().padLeft(2, '0')}',
+                          style: TextStyle(
+                            color: _canResend ? customPrimary : Colors.grey,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         GestureDetector(
@@ -263,8 +404,12 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: _canResend ? customPrimary : Colors.grey.shade400,
-                              decoration: _canResend ? TextDecoration.underline : TextDecoration.none,
+                              color: _canResend
+                                  ? customPrimary
+                                  : Colors.grey.shade400,
+                              decoration: _canResend
+                                  ? TextDecoration.underline
+                                  : TextDecoration.none,
                             ),
                           ),
                         ),
@@ -272,7 +417,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     ),
                   ],
                 ),
-                
+
                 const SizedBox(height: 50),
 
                 // --- Verify Button ---
@@ -282,19 +427,31 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     backgroundColor: customPrimary,
                     foregroundColor: Colors.white,
                     minimumSize: const Size(double.infinity, 56),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16.0),
+                    ),
                     elevation: 10,
                     shadowColor: customPrimary.withOpacity(0.4),
                   ),
                   child: _isLoading
                       ? const SizedBox(
-                          height: 24, width: 24,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3),
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 3,
+                          ),
                         )
                       : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: const [
-                            Text('Verify', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                            Text(
+                              'Verify',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             SizedBox(width: 8),
                             Icon(Icons.arrow_forward, size: 20),
                           ],

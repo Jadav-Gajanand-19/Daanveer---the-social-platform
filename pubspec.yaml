@@ -57,6 +57,9 @@ dependencies:
   latlong2: ^0.9.1
   url_launcher: ^6.2.4
   google_maps_flutter: ^2.5.3 # Stable version
+  
+  # Supabase for OTP verification
+  supabase_flutter: ^2.3.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

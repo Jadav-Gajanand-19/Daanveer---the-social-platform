@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../models/user_model.dart';
 import '../../providers/user_provider.dart';
 
-// Helper Colors (Should be centralized but defining for speed)
+// Helper Colors
 const kPrimaryGreen = Color(0xFF63C69C);
 const kBgColor = Color(0xFFF9FAFB);
 
@@ -17,7 +16,7 @@ class FindNgosScreen extends ConsumerStatefulWidget {
 class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = "";
-  String _selectedCategory = "All"; // "All", "Food Banks", "Orphanages", "Education"
+  String _selectedCategory = "All";
 
   @override
   void dispose() {
@@ -27,7 +26,7 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ngosAsync = ref.watch(userServiceProvider).getNgosStream(); // Note: Ideally wrap in a provider, but direct call is okay for simple case
+    final ngosAsync = ref.watch(allNgosProvider);
 
     return Scaffold(
       backgroundColor: kBgColor,
@@ -38,7 +37,10 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Find NGOs", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text(
+          "Find NGOs",
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        ),
         centerTitle: true,
       ),
       body: Column(
@@ -57,12 +59,23 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
                         onChanged: (val) => setState(() => _searchQuery = val),
                         decoration: InputDecoration(
                           hintText: "Search NGOs or Orphanages",
-                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                          prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                          hintStyle: TextStyle(
+                            color: Colors.grey.shade400,
+                            fontSize: 14,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: Colors.grey,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                          ),
                           filled: true,
                           fillColor: kBgColor,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
                     ),
@@ -96,50 +109,47 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
 
           // --- List Section ---
           Expanded(
-            child: StreamBuilder<List<UserModel>>(
-              stream: ngosAsync,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: kPrimaryGreen));
-                }
-                if (snapshot.hasError) {
-                  return Center(child: Text("Error: ${snapshot.error}"));
-                }
-                
-                final allNgos = snapshot.data ?? [];
-                
+            child: ngosAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: kPrimaryGreen),
+              ),
+              error: (e, s) => Center(child: Text("Error: $e")),
+              data: (allNgos) {
                 // Filter Logic
                 final filteredNgos = allNgos.where((ngo) {
-                  final nameMatches = (ngo.ngoName ?? ngo.name).toLowerCase().contains(_searchQuery.toLowerCase());
-                  // Mock Category matching since UserModel doesn't have explicit category field yet
-                  // We can infer from name or description if available, or just ignore for now.
-                  // For Hackathon, let's assume 'All' shows everything, and others filter by mock logic or name.
-                  bool categoryMatches = true;
-                  if (_selectedCategory != "All") {
-                     // Simple heuristic: if name contains category keyword
-                     // categoryMatches = (ngo.ngoName ?? "").toLowerCase().contains(_selectedCategory.toLowerCase()); 
-                     // Or just show all since we don't have categories in DB yet.
-                     categoryMatches = true; 
-                  }
-                  return nameMatches && categoryMatches;
+                  final ngoName =
+                      ngo['ngo_name']?.toString() ??
+                      ngo['name']?.toString() ??
+                      '';
+                  final nameMatches = ngoName.toLowerCase().contains(
+                    _searchQuery.toLowerCase(),
+                  );
+                  return nameMatches;
                 }).toList();
 
                 if (filteredNgos.isEmpty) {
-                   return Center(
-                     child: Column(
-                       mainAxisAlignment: MainAxisAlignment.center,
-                       children: [
-                         Icon(Icons.search_off, size: 60, color: Colors.grey.shade300),
-                         const SizedBox(height: 10),
-                         const Text("No NGOs found", style: TextStyle(color: Colors.grey)),
-                       ],
-                     ),
-                   );
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.search_off,
+                          size: 60,
+                          color: Colors.grey.shade300,
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          "No NGOs found",
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  );
                 }
 
                 return ListView.separated(
                   padding: const EdgeInsets.all(16),
-                  itemCount: filteredNgos.length + 1, // +1 for Footer
+                  itemCount: filteredNgos.length + 1,
                   separatorBuilder: (_, __) => const SizedBox(height: 16),
                   itemBuilder: (context, index) {
                     if (index == filteredNgos.length) {
@@ -148,20 +158,28 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
                         child: Center(
                           child: Column(
                             children: [
-                              const Text("No more results to show.", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                              const Text(
+                                "No more results to show.",
+                                style: TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 12,
+                                ),
+                              ),
                               const SizedBox(height: 8),
                               TextButton(
-                                onPressed: () {}, 
-                                child: const Text("View all categories", style: TextStyle(color: kPrimaryGreen)),
+                                onPressed: () {},
+                                child: const Text(
+                                  "View all categories",
+                                  style: TextStyle(color: kPrimaryGreen),
+                                ),
                               ),
                             ],
                           ),
                         ),
                       );
                     }
-                    
-                    final ngo = filteredNgos[index];
-                    return _buildNgoCard(ngo);
+
+                    return _buildNgoCard(filteredNgos[index]);
                   },
                 );
               },
@@ -182,7 +200,9 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
         decoration: BoxDecoration(
           color: isSelected ? kPrimaryGreen : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? kPrimaryGreen : Colors.grey.shade300),
+          border: Border.all(
+            color: isSelected ? kPrimaryGreen : Colors.grey.shade300,
+          ),
         ),
         child: Text(
           label,
@@ -195,14 +215,26 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
     );
   }
 
-  Widget _buildNgoCard(UserModel ngo) {
+  Widget _buildNgoCard(Map<String, dynamic> ngo) {
+    final ngoName =
+        ngo['ngo_name']?.toString() ??
+        ngo['contact_person_name']?.toString() ??
+        'Unknown NGO';
+    final profileImageUrl = ngo['profile_image_url']?.toString();
+    final isVerified = ngo['is_verified'] as bool? ?? false;
+    final address = ngo['address']?.toString() ?? 'Unknown Location';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -218,16 +250,19 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.grey.shade200,
-                  image: ngo.profileImageUrl != null 
-                    ? DecorationImage(image: NetworkImage(ngo.profileImageUrl!), fit: BoxFit.cover)
-                    : null,
+                  image: profileImageUrl != null
+                      ? DecorationImage(
+                          image: NetworkImage(profileImageUrl),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
                 ),
-                child: ngo.profileImageUrl == null 
-                  ? const Icon(Icons.apartment, color: Colors.grey) 
-                  : null,
+                child: profileImageUrl == null
+                    ? const Icon(Icons.apartment, color: Colors.grey)
+                    : null,
               ),
               const SizedBox(width: 12),
-              
+
               // Name & Details
               Expanded(
                 child: Column(
@@ -238,21 +273,31 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            ngo.ngoName ?? ngo.name, 
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ngoName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (ngo.isVerified)
+                        if (isVerified)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFE8F5E9),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text(
                               "VERIFIED",
-                              style: TextStyle(color: kPrimaryGreen, fontSize: 10, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: kPrimaryGreen,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                       ],
@@ -260,12 +305,19 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on, size: 14, color: kPrimaryGreen),
+                        const Icon(
+                          Icons.location_on,
+                          size: 14,
+                          color: kPrimaryGreen,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            "${ngo.address ?? 'Unknown Location'} • 1.2 km away", // Mock distance
-                            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                            "$address • Nearby",
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 13,
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -276,15 +328,20 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
               ),
             ],
           ),
-          
+
           const SizedBox(height: 12),
           Text(
-            "Dedicated to helping the community through various initiatives...", // Description placeholder if mission is missing
+            ngo['mission']?.toString() ??
+                "Dedicated to helping the community through various initiatives...",
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: Colors.grey.shade700, fontSize: 13, height: 1.5),
+            style: TextStyle(
+              color: Colors.grey.shade700,
+              fontSize: 13,
+              height: 1.5,
+            ),
           ),
-          
+
           const SizedBox(height: 12),
           const Divider(thickness: 0.5),
           Row(
@@ -292,11 +349,17 @@ class _FindNgosScreenState extends ConsumerState<FindNgosScreen> {
             children: [
               InkWell(
                 onTap: () {
-                   // Navigate to NGO Profile
+                  // Navigate to NGO Profile
                 },
                 child: const Row(
                   children: [
-                    Text("View Profile", style: TextStyle(color: kPrimaryGreen, fontWeight: FontWeight.bold)),
+                    Text(
+                      "View Profile",
+                      style: TextStyle(
+                        color: kPrimaryGreen,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     SizedBox(width: 4),
                     Icon(Icons.arrow_forward, size: 16, color: kPrimaryGreen),
                   ],

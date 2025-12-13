@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../models/user_model.dart';
 import '../../providers/user_provider.dart';
-import '../../models/donation_model.dart';
 import '../../providers/donation_provider.dart';
-import '../../providers/auth_provider.dart';
 import 'donor_home.dart';
 import 'ngo_profile_screen.dart';
 
@@ -23,28 +20,44 @@ class SelectNgoScreen extends ConsumerStatefulWidget {
 class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
   String _searchQuery = "";
 
-  void _handleSendRequest(UserModel ngo) async {
+  void _handleSendRequest(Map<String, dynamic> ngo) async {
     final user = ref.read(currentUserProvider).value;
     if (user == null) return;
 
     // Show Loading
-    showDialog(context: context, barrierDismissible: false, builder: (c) => const Center(child: CircularProgressIndicator(color: kPrimaryGreen)));
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) =>
+          const Center(child: CircularProgressIndicator(color: kPrimaryGreen)),
+    );
 
     try {
-      final donation = DonationModel(
-        id: '', // ID generation happens in service or Firestore
-        donorId: user.uid,
-        donorName: user.name,
-        ngoId: ngo.uid,
-        ngoName: ngo.ngoName ?? ngo.name,
-        category: widget.donationData['category'],
-        items: widget.donationData['items'] as List<Map<String, dynamic>>,
-        notes: widget.donationData['notes'],
-        createdAt: DateTime.now(),
-      );
+      final userId = user['id']?.toString() ?? '';
+      final userName =
+          user['name']?.toString() ??
+          user['contact_person_name']?.toString() ??
+          'Anonymous';
+      final ngoId = ngo['id']?.toString() ?? '';
+      final ngoName =
+          ngo['ngo_name']?.toString() ??
+          ngo['name']?.toString() ??
+          'Unknown NGO';
 
-      await ref.read(donationServiceProvider).createDonation(donation);
-      
+      final donationMap = {
+        'donor_id': userId,
+        'donor_name': userName,
+        'ngo_id': ngoId,
+        'ngo_name': ngoName,
+        'food_type': widget.donationData['category'],
+        'items': widget.donationData['items'] as List<Map<String, dynamic>>?,
+        'notes': widget.donationData['notes'],
+        'status': 'pending',
+        'created_at': DateTime.now().toIso8601String(),
+      };
+
+      await ref.read(donationServiceProvider).createDonation(donationMap);
+
       if (mounted) Navigator.pop(context); // Pop Loading
 
       if (mounted) {
@@ -52,16 +65,21 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             title: const Column(
               children: [
-                 Icon(Icons.check_circle, color: kPrimaryGreen, size: 60),
-                 SizedBox(height: 10),
-                 Text("Request Sent!", style: TextStyle(fontWeight: FontWeight.bold)),
+                Icon(Icons.check_circle, color: kPrimaryGreen, size: 60),
+                SizedBox(height: 10),
+                Text(
+                  "Request Sent!",
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ],
             ),
             content: Text(
-              "Your donation request has been sent to ${ngo.ngoName ?? ngo.name}. You will be notified when they accept.",
+              "Your donation request has been sent to $ngoName. You will be notified when they accept.",
               textAlign: TextAlign.center,
             ),
             actions: [
@@ -73,7 +91,13 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
                     (route) => false,
                   );
                 },
-                child: const Text("Back to Home", style: TextStyle(color: kPrimaryGreen, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  "Back to Home",
+                  style: TextStyle(
+                    color: kPrimaryGreen,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ],
           ),
@@ -81,16 +105,19 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
       }
     } catch (e) {
       if (mounted) Navigator.pop(context); // Pop Loading
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
     }
   }
 
-  void _viewNgoProfile(UserModel ngo) async {
+  void _viewNgoProfile(Map<String, dynamic> ngo) async {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => NgoProfileScreen(ngo: ngo)),
     );
-    
+
     if (result == true) {
       // User clicked "Donate Now" in profile
       _handleSendRequest(ngo);
@@ -99,12 +126,15 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ngosAsync = ref.watch(userServiceProvider).getNgosStream();
+    final ngosAsync = ref.watch(allNgosProvider);
 
     return Scaffold(
       backgroundColor: kBgColor,
       appBar: AppBar(
-        title: const Text("Select NGO", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text(
+          "Select NGO",
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
@@ -123,70 +153,88 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Choose an NGO to receive your donation of ${widget.donationData['items'].length} item(s).",
+                  "Choose an NGO to receive your donation of ${(widget.donationData['items'] as List?)?.length ?? 0} item(s).",
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
                 ),
                 const SizedBox(height: 12),
                 TextField(
-                   onChanged: (val) => setState(() => _searchQuery = val),
-                   decoration: InputDecoration(
+                  onChanged: (val) => setState(() => _searchQuery = val),
+                  decoration: InputDecoration(
                     hintText: "Search nearby NGOs...",
                     prefixIcon: const Icon(Icons.search, color: Colors.grey),
                     filled: true,
                     fillColor: kBgColor,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          
-          Expanded(
-            child: StreamBuilder<List<UserModel>>(
-              stream: ngosAsync,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: kPrimaryGreen));
-                }
-                
-                final allNgos = snapshot.data ?? [];
 
-                // --- DEMO DATA INJECTION START ---
-                // Adding real Hyderabad NGOs for demo purposes
-                if (true) { 
-                   if (!allNgos.any((n) => n.ngoName == "Sphoorti Foundation")) {
-                      allNgos.insert(0, UserModel(
-                        uid: 'demo_sphoorti', email: 'info@sphoorti.org', name: 'Sphoorti Foundation', role: UserRole.ngo,
-                        ngoName: 'Sphoorti Foundation', phone: '+91 99630 14856', 
-                        address: 'Dundigal, Hyderabad, Telangana',
-                        profileImageUrl: 'https://pbs.twimg.com/profile_images/1118167385966960640/5s15-5-2_400x400.png',
-                        isVerified: true
-                      ));
-                   }
-                   if (!allNgos.any((n) => n.ngoName == "Cherish Foundation")) {
-                      allNgos.insert(1, UserModel(
-                        uid: 'demo_cherish', email: 'help@cherish.org', name: 'Cherish Foundation', role: UserRole.ngo,
-                        ngoName: 'Cherish Foundation', phone: '+91 96525 89479', 
-                        address: 'Mehdipatnam, Hyderabad, Telangana',
-                        profileImageUrl: 'https://cherishfoundation.org/images/logo.png', 
-                        isVerified: true
-                      ));
-                   }
-                     if (!allNgos.any((n) => n.ngoName == "SERUDS NGO")) {
-                      allNgos.insert(2, UserModel(
-                        uid: 'demo_seruds', email: 'info@serudsindia.org', name: 'SERUDS NGO', role: UserRole.ngo,
-                        ngoName: 'SERUDS NGO', phone: '+91 98499 12345', 
-                        address: 'Kurnool & Hyderabad, Telangana',
-                        profileImageUrl: 'https://serudsindia.org/wp-content/uploads/2019/08/Seruds-Logo.png', 
-                        isVerified: true
-                      ));
-                   }
+          Expanded(
+            child: ngosAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: kPrimaryGreen),
+              ),
+              error: (e, s) => Center(child: Text("Error: $e")),
+              data: (allNgos) {
+                // Add demo data for display
+                final List<Map<String, dynamic>> ngoList = List.from(allNgos);
+
+                // Demo data injection
+                if (!ngoList.any(
+                  (n) => n['ngo_name'] == "Sphoorti Foundation",
+                )) {
+                  ngoList.insert(0, {
+                    'id': 'demo_sphoorti',
+                    'email': 'info@sphoorti.org',
+                    'ngo_name': 'Sphoorti Foundation',
+                    'phone': '+91 99630 14856',
+                    'address': 'Dundigal, Hyderabad, Telangana',
+                    'profile_image_url':
+                        'https://pbs.twimg.com/profile_images/1118167385966960640/5s15-5-2_400x400.png',
+                    'is_verified': true,
+                  });
                 }
-                // --- DEMO DATA INJECTION END ---
-                
-                final filteredNgos = allNgos.where((ngo) {
-                  return (ngo.ngoName ?? ngo.name).toLowerCase().contains(_searchQuery.toLowerCase());
+                if (!ngoList.any(
+                  (n) => n['ngo_name'] == "Cherish Foundation",
+                )) {
+                  ngoList.insert(1, {
+                    'id': 'demo_cherish',
+                    'email': 'help@cherish.org',
+                    'ngo_name': 'Cherish Foundation',
+                    'phone': '+91 96525 89479',
+                    'address': 'Mehdipatnam, Hyderabad, Telangana',
+                    'profile_image_url':
+                        'https://cherishfoundation.org/images/logo.png',
+                    'is_verified': true,
+                  });
+                }
+                if (!ngoList.any((n) => n['ngo_name'] == "SERUDS NGO")) {
+                  ngoList.insert(2, {
+                    'id': 'demo_seruds',
+                    'email': 'info@serudsindia.org',
+                    'ngo_name': 'SERUDS NGO',
+                    'phone': '+91 98499 12345',
+                    'address': 'Kurnool & Hyderabad, Telangana',
+                    'profile_image_url':
+                        'https://serudsindia.org/wp-content/uploads/2019/08/Seruds-Logo.png',
+                    'is_verified': true,
+                  });
+                }
+
+                final filteredNgos = ngoList.where((ngo) {
+                  final ngoName =
+                      ngo['ngo_name']?.toString() ??
+                      ngo['name']?.toString() ??
+                      '';
+                  return ngoName.toLowerCase().contains(
+                    _searchQuery.toLowerCase(),
+                  );
                 }).toList();
 
                 if (filteredNgos.isEmpty) {
@@ -209,14 +257,23 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
     );
   }
 
-  Widget _buildNgoCard(UserModel ngo) {
+  Widget _buildNgoCard(Map<String, dynamic> ngo) {
+    final ngoName =
+        ngo['ngo_name']?.toString() ?? ngo['name']?.toString() ?? 'Unknown NGO';
+    final profileImageUrl = ngo['profile_image_url']?.toString();
+    final address = ngo['address']?.toString() ?? 'Unknown Location';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -224,19 +281,22 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-               Container(
+              Container(
                 height: 50,
                 width: 50,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.grey.shade200,
-                  image: ngo.profileImageUrl != null 
-                    ? DecorationImage(image: NetworkImage(ngo.profileImageUrl!), fit: BoxFit.cover)
-                    : null,
+                  image: profileImageUrl != null
+                      ? DecorationImage(
+                          image: NetworkImage(profileImageUrl),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
                 ),
-                child: ngo.profileImageUrl == null 
-                  ? const Icon(Icons.apartment, color: Colors.grey) 
-                  : null,
+                child: profileImageUrl == null
+                    ? const Icon(Icons.apartment, color: Colors.grey)
+                    : null,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -244,13 +304,19 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      ngo.ngoName ?? ngo.name, 
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ngoName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                       "${ngo.address ?? 'Unknown Location'} • 2.5 km",
-                       style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                      "$address • 2.5 km",
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -266,7 +332,9 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: kPrimaryGreen,
                     side: const BorderSide(color: kPrimaryGreen),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   child: const Text("View Profile"),
                 ),
@@ -278,7 +346,9 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: kPrimaryGreen,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     elevation: 0,
                   ),
                   child: const Text("Send Request"),

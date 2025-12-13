@@ -20,8 +20,6 @@ class DonorHome extends ConsumerStatefulWidget {
   ConsumerState<DonorHome> createState() => _DonorHomeState();
 }
 
-
-
 class _DonorHomeState extends ConsumerState<DonorHome> {
   int _selectedIndex = 0;
   final ScrollController _scrollController = ScrollController();
@@ -42,10 +40,10 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
         final double maxScroll = _scrollController.position.maxScrollExtent;
         final double currentScroll = _scrollController.offset;
         // Scroll by roughly width of 2 items or screen width chunk
-        const double scrollAmount = 150.0; 
-        
+        const double scrollAmount = 150.0;
+
         double targetScroll = currentScroll + scrollAmount;
-        
+
         if (targetScroll >= maxScroll) {
           // If near end, go back to start
           _scrollController.animateTo(
@@ -54,7 +52,7 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
             curve: Curves.easeInOut,
           );
         } else {
-           _scrollController.animateTo(
+          _scrollController.animateTo(
             targetScroll,
             duration: const Duration(milliseconds: 800),
             curve: Curves.easeInOut,
@@ -70,6 +68,7 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
     _scrollController.dispose();
     super.dispose();
   }
+
   Widget build(BuildContext context) {
     // Light Theme Colors (Matching App Theme)
     const backgroundColor = Color(0xFFF9FAFB); // Very light grey
@@ -79,7 +78,9 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
     const subTextColor = Color(0xFF6B7280); // Medium Grey
 
     final user = ref.watch(currentUserProvider).value;
-    final donationCountAsync = ref.watch(donorDonationCountProvider(user?.uid ?? ''));
+    final donationCountAsync = ref.watch(
+      donorDonationCountProvider(user?['id'] ?? ''),
+    );
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -91,32 +92,52 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
           children: [
             const Icon(Icons.volunteer_activism, color: primaryColor, size: 28),
             const SizedBox(width: 8),
-            const Text('Daanveer', style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 22)),
+            const Text(
+              'Daanveer',
+              style: TextStyle(
+                color: textColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 22,
+              ),
+            ),
           ],
         ),
         actions: [
           IconButton(
             icon: Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: Colors.grey[100], borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: const Icon(Icons.map_outlined, color: textColor, size: 20),
             ),
             onPressed: () {
-               Navigator.push(context, MaterialPageRoute(builder: (context) => const FindNgosScreen()));
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const FindNgosScreen()),
+              );
             },
           ),
           IconButton(
             icon: Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: Colors.grey[100], borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.notifications_outlined, color: textColor, size: 20),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.notifications_outlined,
+                color: textColor,
+                size: 20,
+              ),
             ),
             onPressed: () {},
           ),
           const SizedBox(width: 8),
         ],
       ),
-      
+
       // --- Body ---
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -130,17 +151,58 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
             // 2. Quick Actions
             Row(
               children: [
-                Expanded(child: _buildQuickActionCard('Donate Now', Icons.volunteer_activism, primaryColor, true, onTap: () {
-                   Navigator.push(context, MaterialPageRoute(builder: (context) => const DonateItemsScreen()));
-                })),
+                Expanded(
+                  child: _buildQuickActionCard(
+                    'Donate Now',
+                    Icons.volunteer_activism,
+                    primaryColor,
+                    true,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const DonateItemsScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _buildQuickActionCard('Nearby NGOs', Icons.near_me, Colors.white, false, textColor: textColor, onTap: () {
-                   Navigator.push(context, MaterialPageRoute(builder: (context) => const NearbyNgosMapScreen()));
-                })),
+                Expanded(
+                  child: _buildQuickActionCard(
+                    'Nearby NGOs',
+                    Icons.near_me,
+                    Colors.white,
+                    false,
+                    textColor: textColor,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const NearbyNgosMapScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _buildQuickActionCard('Track', Icons.history, Colors.white, false, textColor: textColor, onTap: () {
-                   Navigator.push(context, MaterialPageRoute(builder: (context) => const DonationTrackingScreen()));
-                })),
+                Expanded(
+                  child: _buildQuickActionCard(
+                    'Track',
+                    Icons.history,
+                    Colors.white,
+                    false,
+                    textColor: textColor,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const DonationTrackingScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 24),
@@ -152,19 +214,30 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
                 color: cardColor,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
                 ],
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   donationCountAsync.when(
-                      data: (count) => _buildStatItem('$count', 'DONATIONS', primaryColor),
-                      loading: () => _buildStatItem('...', 'DONATIONS', primaryColor),
-                      error: (_, __) => _buildStatItem('0', 'DONATIONS', primaryColor)
+                    data: (count) =>
+                        _buildStatItem('$count', 'DONATIONS', primaryColor),
+                    loading: () =>
+                        _buildStatItem('...', 'DONATIONS', primaryColor),
+                    error: (_, __) =>
+                        _buildStatItem('0', 'DONATIONS', primaryColor),
                   ),
                   Container(height: 30, width: 1, color: Colors.grey[300]),
-                  _buildStatItem('150+', 'NGOS', primaryColor), // Ideally also dynamic
+                  _buildStatItem(
+                    '150+',
+                    'NGOS',
+                    primaryColor,
+                  ), // Ideally also dynamic
                   Container(height: 30, width: 1, color: Colors.grey[300]),
                   _buildStatItem('8k+', 'MEALS', primaryColor),
                 ],
@@ -175,7 +248,14 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
             // 4. What to Donate Categories
             Padding(
               padding: const EdgeInsets.only(bottom: 12.0),
-              child: Text('What to donate?', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)),
+              child: Text(
+                'What to donate?',
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             SingleChildScrollView(
               controller: _scrollController,
@@ -183,28 +263,75 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
               clipBehavior: Clip.none, // Allow shadow to be visible
               child: Row(
                 children: [
-                   _buildCategoryItem('Food', Icons.restaurant, const Color(0xFF5D4037), textColor), 
-                   const SizedBox(width: 20),
-                   _buildCategoryItem('Clothes', Icons.checkroom, const Color(0xFF1565C0), textColor), 
-                   const SizedBox(width: 20),
-                   _buildCategoryItem('Books', Icons.menu_book, const Color(0xFF6A1B9A), textColor), 
-                   const SizedBox(width: 20),
-                   _buildCategoryItem('Toys', Icons.toys, const Color(0xFFF9A825), textColor), 
-                   const SizedBox(width: 20),
-                   _buildCategoryItem('Shoes', Icons.hiking, const Color(0xFF4E342E), textColor), 
-                   const SizedBox(width: 20),
-                   _buildCategoryItem('Stationery', Icons.edit, const Color(0xFF00695C), textColor), 
-                   const SizedBox(width: 20),
-                   _buildCategoryItem('Medicines', Icons.medical_services, const Color(0xFFC62828), textColor),
-                   const SizedBox(width: 20),
-                   _buildCategoryItem('Others', Icons.more_horiz, const Color(0xFF616161), textColor),
+                  _buildCategoryItem(
+                    'Food',
+                    Icons.restaurant,
+                    const Color(0xFF5D4037),
+                    textColor,
+                  ),
+                  const SizedBox(width: 20),
+                  _buildCategoryItem(
+                    'Clothes',
+                    Icons.checkroom,
+                    const Color(0xFF1565C0),
+                    textColor,
+                  ),
+                  const SizedBox(width: 20),
+                  _buildCategoryItem(
+                    'Books',
+                    Icons.menu_book,
+                    const Color(0xFF6A1B9A),
+                    textColor,
+                  ),
+                  const SizedBox(width: 20),
+                  _buildCategoryItem(
+                    'Toys',
+                    Icons.toys,
+                    const Color(0xFFF9A825),
+                    textColor,
+                  ),
+                  const SizedBox(width: 20),
+                  _buildCategoryItem(
+                    'Shoes',
+                    Icons.hiking,
+                    const Color(0xFF4E342E),
+                    textColor,
+                  ),
+                  const SizedBox(width: 20),
+                  _buildCategoryItem(
+                    'Stationery',
+                    Icons.edit,
+                    const Color(0xFF00695C),
+                    textColor,
+                  ),
+                  const SizedBox(width: 20),
+                  _buildCategoryItem(
+                    'Medicines',
+                    Icons.medical_services,
+                    const Color(0xFFC62828),
+                    textColor,
+                  ),
+                  const SizedBox(width: 20),
+                  _buildCategoryItem(
+                    'Others',
+                    Icons.more_horiz,
+                    const Color(0xFF616161),
+                    textColor,
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 24),
 
             // 5. Community Impact Feed
-            Text('Community Impact', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              'Community Impact',
+              style: TextStyle(
+                color: textColor,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 16),
             _buildImpactPost(
               'Helping Hands NGO',
@@ -225,15 +352,18 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
               textColor,
               subTextColor,
             ),
-             const SizedBox(height: 80), // Space for FAB
+            const SizedBox(height: 80), // Space for FAB
           ],
         ),
       ),
-      
+
       // --- Bottom Navigation ---
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          Navigator.push(context, MaterialPageRoute(builder: (context) => const DonateItemsScreen()));
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const DonateItemsScreen()),
+          );
         },
         backgroundColor: primaryColor,
         child: const Icon(Icons.add, size: 30),
@@ -250,17 +380,59 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildBottomNavItem(Icons.home, 'Home', 0, isLight: true, activeColor: primaryColor),
-              _buildBottomNavItem(Icons.search, 'Search', 1, isLight: true, activeColor: primaryColor, onTap: () {
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const FindNgosScreen()));
-              }),
+              _buildBottomNavItem(
+                Icons.home,
+                'Home',
+                0,
+                isLight: true,
+                activeColor: primaryColor,
+              ),
+              _buildBottomNavItem(
+                Icons.search,
+                'Search',
+                1,
+                isLight: true,
+                activeColor: primaryColor,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const FindNgosScreen(),
+                    ),
+                  );
+                },
+              ),
               const SizedBox(width: 40), // Spacer for FAB
-              _buildBottomNavItem(Icons.people_outline, 'Community', 2, isLight: true, activeColor: primaryColor, onTap: () {
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const CommunityScreen()));
-              }),
-              _buildBottomNavItem(Icons.person_outline, 'Profile', 3, isLight: true, activeColor: primaryColor, onTap: () {
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfileScreen()));
-              }),
+              _buildBottomNavItem(
+                Icons.people_outline,
+                'Community',
+                2,
+                isLight: true,
+                activeColor: primaryColor,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const CommunityScreen(),
+                    ),
+                  );
+                },
+              ),
+              _buildBottomNavItem(
+                Icons.person_outline,
+                'Profile',
+                3,
+                isLight: true,
+                activeColor: primaryColor,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ProfileScreen(),
+                    ),
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -277,7 +449,10 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
-          colors: [const Color(0xFF004D40), const Color(0xFF00695C).withOpacity(0.6)], // Teal Greenish gradient
+          colors: [
+            const Color(0xFF004D40),
+            const Color(0xFF00695C).withOpacity(0.6),
+          ], // Teal Greenish gradient
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -288,10 +463,15 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
         children: [
           // Background Decor (simulating hands/heart)
           Positioned(
-             right: -20, bottom: -20,
-             child: Icon(Icons.favorite, size: 150, color: Colors.white.withOpacity(0.1)),
+            right: -20,
+            bottom: -20,
+            child: Icon(
+              Icons.favorite,
+              size: 150,
+              color: Colors.white.withOpacity(0.1),
+            ),
           ),
-          
+
           Padding(
             padding: const EdgeInsets.all(20.0),
             child: Column(
@@ -299,18 +479,42 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: accentColor, borderRadius: BorderRadius.circular(20)),
-                  child: const Text('Make an Impact', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Make an Impact',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Donate with Purpose', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)),
+                const Text(
+                  'Donate with Purpose',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 const SizedBox(
                   width: 200,
                   child: Text(
                     'Your surplus can bring happiness to someone in need today.',
-                    style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               ],
@@ -321,7 +525,14 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
     );
   }
 
-  Widget _buildQuickActionCard(String title, IconData icon, Color color, bool isPrimary, {VoidCallback? onTap, Color? textColor}) {
+  Widget _buildQuickActionCard(
+    String title,
+    IconData icon,
+    Color color,
+    bool isPrimary, {
+    VoidCallback? onTap,
+    Color? textColor,
+  }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -333,16 +544,35 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
             color: color,
             borderRadius: BorderRadius.circular(16),
             border: isPrimary ? null : Border.all(color: Colors.grey.shade300),
-            boxShadow: isPrimary ? [
-               BoxShadow(color: color.withOpacity(0.4), blurRadius: 8, offset: const Offset(0, 4))
-            ] : null,
+            boxShadow: isPrimary
+                ? [
+                    BoxShadow(
+                      color: color.withOpacity(0.4),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: isPrimary ? Colors.white : (textColor ?? Colors.black87), size: 28),
+              Icon(
+                icon,
+                color: isPrimary ? Colors.white : (textColor ?? Colors.black87),
+                size: 28,
+              ),
               const SizedBox(height: 8),
-              Text(title, style: TextStyle(color: isPrimary ? Colors.white : (textColor ?? Colors.black87), fontSize: 12, fontWeight: FontWeight.bold)),
+              Text(
+                title,
+                style: TextStyle(
+                  color: isPrimary
+                      ? Colors.white
+                      : (textColor ?? Colors.black87),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
         ),
@@ -353,39 +583,78 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
   Widget _buildStatItem(String value, String label, Color color) {
     return Column(
       children: [
-        Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.bold)),
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 10, letterSpacing: 1.2)),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.grey,
+            fontSize: 10,
+            letterSpacing: 1.2,
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildCategoryItem(String label, IconData icon, Color bgHex, Color textColor) {
+  Widget _buildCategoryItem(
+    String label,
+    IconData icon,
+    Color bgHex,
+    Color textColor,
+  ) {
     return Column(
       children: [
         Container(
-          width: 60, height: 60,
+          width: 60,
+          height: 60,
           decoration: BoxDecoration(
             color: bgHex.withOpacity(0.1), // Lighter bg mainly for light theme
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Icon(icon, color: bgHex, size: 28), 
+          child: Icon(icon, color: bgHex, size: 28),
         ),
         const SizedBox(height: 8),
-        Text(label, style: TextStyle(color: textColor, fontSize: 12, fontWeight: FontWeight.w500)),
+        Text(
+          label,
+          style: TextStyle(
+            color: textColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildImpactPost(String title, String subtitle, String content, String? imagePath, Color cardColor, Color textColor, Color subTextColor) {
+  Widget _buildImpactPost(
+    String title,
+    String subtitle,
+    String content,
+    String? imagePath,
+    Color cardColor,
+    Color textColor,
+    Color subTextColor,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(16),
-         boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
-         ],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -400,8 +669,17 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-                  Text(subtitle, style: TextStyle(color: subTextColor, fontSize: 11)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: textColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(color: subTextColor, fontSize: 11),
+                  ),
                 ],
               ),
               const Spacer(),
@@ -409,45 +687,67 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
             ],
           ),
           const SizedBox(height: 12),
-          Text(content, style: TextStyle(color: textColor, fontSize: 13, height: 1.5)),
+          Text(
+            content,
+            style: TextStyle(color: textColor, fontSize: 13, height: 1.5),
+          ),
           if (imagePath != null) ...[
-             const SizedBox(height: 12),
-             Container(
-               height: 150,
-               width: double.infinity,
-               decoration: BoxDecoration(
-                 color: Colors.grey[200],
-                 borderRadius: BorderRadius.circular(12),
-               ),
-               alignment: Alignment.center,
-               child: const Icon(Icons.image, size: 50, color: Colors.grey),
-             ),
-          ]
+            const SizedBox(height: 12),
+            Container(
+              height: 150,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.grey[200],
+                borderRadius: BorderRadius.circular(12),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(Icons.image, size: 50, color: Colors.grey),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildBottomNavItem(IconData icon, String label, int index, {VoidCallback? onTap, bool isLight = false, Color? activeColor}) {
+  Widget _buildBottomNavItem(
+    IconData icon,
+    String label,
+    int index, {
+    VoidCallback? onTap,
+    bool isLight = false,
+    Color? activeColor,
+  }) {
     final isSelected = _selectedIndex == index;
     final effectiveActiveColor = activeColor ?? Colors.blue;
     final inactiveColor = isLight ? Colors.grey : Colors.grey;
 
     return InkWell(
-      onTap: onTap ?? () {
-        setState(() {
-          _selectedIndex = index;
-        });
-      },
+      onTap:
+          onTap ??
+          () {
+            setState(() {
+              _selectedIndex = index;
+            });
+          },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: isSelected ? effectiveActiveColor : inactiveColor, size: 24),
+            Icon(
+              icon,
+              color: isSelected ? effectiveActiveColor : inactiveColor,
+              size: 24,
+            ),
             const SizedBox(height: 4),
-            Text(label, style: TextStyle(color: isSelected ? effectiveActiveColor : inactiveColor, fontSize: 10)),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? effectiveActiveColor : inactiveColor,
+                fontSize: 10,
+              ),
+            ),
           ],
         ),
       ),

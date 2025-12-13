@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../models/user_model.dart';
 
 class NgoProfileScreen extends StatelessWidget {
-  final UserModel ngo;
+  final Map<String, dynamic> ngo;
 
   const NgoProfileScreen({super.key, required this.ngo});
 
   Future<void> _makePhoneCall(String phoneNumber) async {
-    final Uri launchUri = Uri(
-      scheme: 'tel',
-      path: phoneNumber,
-    );
+    final Uri launchUri = Uri(scheme: 'tel', path: phoneNumber);
     if (await canLaunchUrl(launchUri)) {
       await launchUrl(launchUri);
     }
@@ -20,7 +16,16 @@ class NgoProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const kPrimaryGreen = Color(0xFF63C69C);
-    
+
+    final ngoName =
+        ngo['ngo_name']?.toString() ?? ngo['name']?.toString() ?? 'Unknown NGO';
+    final profileImageUrl = ngo['profile_image_url']?.toString();
+    final address = ngo['address']?.toString() ?? 'Hyderabad, Telangana';
+    final phone = ngo['phone']?.toString() ?? '+91 98765 43210';
+    final email = ngo['email']?.toString() ?? 'info@ngo.org';
+    final registrationId =
+        ngo['registration_id']?.toString() ?? 'TS/2023/NGO/1024';
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: CustomScrollView(
@@ -33,7 +38,7 @@ class NgoProfileScreen extends StatelessWidget {
             backgroundColor: kPrimaryGreen,
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
-                ngo.ngoName ?? ngo.name,
+                ngoName,
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
@@ -45,16 +50,27 @@ class NgoProfileScreen extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Image.network(
-                    ngo.profileImageUrl ?? 'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=2070&auto=format&fit=crop',
+                    profileImageUrl ??
+                        'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=2070&auto=format&fit=crop',
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(color: Colors.grey.shade300, child: const Icon(Icons.apartment, size: 80, color: Colors.grey)),
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      color: Colors.grey.shade300,
+                      child: const Icon(
+                        Icons.apartment,
+                        size: 80,
+                        color: Colors.grey,
+                      ),
+                    ),
                   ),
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Colors.black.withOpacity(0.7)],
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withOpacity(0.7),
+                        ],
                       ),
                     ),
                   ),
@@ -81,71 +97,111 @@ class NgoProfileScreen extends StatelessWidget {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFE8F5E9),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: kPrimaryGreen.withOpacity(0.3)),
+                          border: Border.all(
+                            color: kPrimaryGreen.withOpacity(0.3),
+                          ),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.verified, size: 14, color: kPrimaryGreen),
+                            Icon(
+                              Icons.verified,
+                              size: 14,
+                              color: kPrimaryGreen,
+                            ),
                             SizedBox(width: 4),
-                            Text("Verified NGO", style: TextStyle(color: kPrimaryGreen, fontWeight: FontWeight.bold, fontSize: 12)),
+                            Text(
+                              "Verified NGO",
+                              style: TextStyle(
+                                color: kPrimaryGreen,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       const Spacer(),
                       const Icon(Icons.star, color: Colors.amber, size: 20),
                       const SizedBox(width: 4),
-                      const Text("4.8 (120 Reviews)", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      const Text(
+                        "4.8 (120 Reviews)",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
                     ],
                   ),
-                  
+
                   const SizedBox(height: 20),
-                  
+
                   // Description / Mission
                   const Text(
                     "Our Mission",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.black87),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: Colors.black87,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    ngo.address != null && ngo.address!.contains('Sphoorti') 
-                        ? "Sphoorti Foundation provides long-term care & comprehensive support to underprivileged children—helpless, orphaned, abandoned, & destitute."
-                        : (ngo.address != null && ngo.address!.contains('Cherish') 
-                             ? "Cherish Foundation is dedicated to the welfare of orphans, focusing on their holistic development including education, health, and psychological well-being."
-                             : "We are dedicated to supporting the community through various initiatives including food drives, education support, and healthcare camps for the underprivileged."),
-                    style: TextStyle(color: Colors.grey.shade700, height: 1.6, fontSize: 15),
+                    ngo['mission']?.toString() ??
+                        (address.contains('Sphoorti')
+                            ? "Sphoorti Foundation provides long-term care & comprehensive support to underprivileged children—helpless, orphaned, abandoned, & destitute."
+                            : (address.contains('Cherish')
+                                  ? "Cherish Foundation is dedicated to the welfare of orphans, focusing on their holistic development including education, health, and psychological well-being."
+                                  : "We are dedicated to supporting the community through various initiatives including food drives, education support, and healthcare camps for the underprivileged.")),
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                      height: 1.6,
+                      fontSize: 15,
+                    ),
                   ),
-                  
+
                   const SizedBox(height: 24),
-                   const Divider(),
+                  const Divider(),
                   const SizedBox(height: 24),
 
                   // Key Details Grid
                   const Text(
                     "Key Details",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.black87),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: Colors.black87,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  
-                  _buildDetailRow(Icons.location_on, "Address", ngo.address ?? "Hyderabad, Telangana"),
+
+                  _buildDetailRow(Icons.location_on, "Address", address),
                   const SizedBox(height: 16),
-                  _buildDetailRow(Icons.person, "Contact Person", ngo.ngoName != null ? "Mr. Coordinator" : "Volunteer Team"),
+                  _buildDetailRow(
+                    Icons.person,
+                    "Contact Person",
+                    ngo['contact_person_name']?.toString() ?? "Volunteer Team",
+                  ),
                   const SizedBox(height: 16),
-                  _buildDetailRow(Icons.phone, "Phone", ngo.phone.isNotEmpty ? ngo.phone : "+91 98765 43210"),
+                  _buildDetailRow(Icons.phone, "Phone", phone),
                   const SizedBox(height: 16),
-                  _buildDetailRow(Icons.email, "Email", ngo.email),
+                  _buildDetailRow(Icons.email, "Email", email),
                   const SizedBox(height: 16),
-                  _buildDetailRow(Icons.verified_user, "Registration ID", ngo.ngoRegistrationId ?? "TS/2023/NGO/1024"),
+                  _buildDetailRow(
+                    Icons.verified_user,
+                    "Registration ID",
+                    registrationId,
+                  ),
 
                   const SizedBox(height: 30),
-                  
-                  // Gallery (Mock)
 
-                  
                   const SizedBox(height: 50), // Spacer for bottom buttons
                 ],
               ),
@@ -158,20 +214,32 @@ class NgoProfileScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5)),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -5),
+            ),
           ],
         ),
         child: Row(
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => _makePhoneCall(ngo.phone.isNotEmpty ? ngo.phone : "+919876543210"),
+                onPressed: () => _makePhoneCall(phone),
                 icon: const Icon(Icons.call, color: kPrimaryGreen),
-                label: const Text("Call Now", style: TextStyle(color: kPrimaryGreen, fontWeight: FontWeight.bold)),
+                label: const Text(
+                  "Call Now",
+                  style: TextStyle(
+                    color: kPrimaryGreen,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   side: const BorderSide(color: kPrimaryGreen),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -179,16 +247,22 @@ class NgoProfileScreen extends StatelessWidget {
             Expanded(
               child: ElevatedButton.icon(
                 onPressed: () {
-                   // This could pop back to select screen with this NGO selected, or show donation dialog directly
-                   // For now, let's just show a success message or pop true
-                   Navigator.pop(context, true); 
+                  Navigator.pop(context, true);
                 },
                 icon: const Icon(Icons.volunteer_activism, color: Colors.white),
-                label: const Text("Donate Now", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                label: const Text(
+                  "Donate Now",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: kPrimaryGreen,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   elevation: 4,
                 ),
               ),
@@ -209,20 +283,27 @@ class NgoProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.bold)),
+              Text(
+                label,
+                style: TextStyle(
+                  color: Colors.grey.shade500,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(value, style: const TextStyle(color: Colors.black87, fontSize: 15, fontWeight: FontWeight.w500)),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.black87,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
         ),
       ],
-    );
-  }
-  
-  Widget _buildGalleryItem(String url) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: Image.network(url, width: 140, fit: BoxFit.cover),
     );
   }
 }

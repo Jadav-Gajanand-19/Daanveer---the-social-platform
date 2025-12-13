@@ -5,16 +5,19 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/user_provider.dart';
-import '../../models/user_model.dart';
 import 'dart:async';
 
-const String MAPTILER_KEY = String.fromEnvironment('MAPTILER_KEY', defaultValue: 'JWs3mVFcKNPz5Ar0TSGd'); 
+const String MAPTILER_KEY = String.fromEnvironment(
+  'MAPTILER_KEY',
+  defaultValue: 'JWs3mVFcKNPz5Ar0TSGd',
+);
 
 class NearbyNgosMapScreen extends ConsumerStatefulWidget {
   const NearbyNgosMapScreen({super.key});
 
   @override
-  ConsumerState<NearbyNgosMapScreen> createState() => _NearbyNgosMapScreenState();
+  ConsumerState<NearbyNgosMapScreen> createState() =>
+      _NearbyNgosMapScreenState();
 }
 
 class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
@@ -25,7 +28,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
   bool _isLoadingLocation = true;
   String? _locationError;
   String _searchQuery = '';
-  
+
   final Color kPrimaryGreen = const Color(0xFF00A86B);
 
   // Real NGO data for showcase (around Delhi area)
@@ -130,21 +133,22 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
           throw Exception('Location permissions are denied');
         }
       }
-      
+
       if (permission == LocationPermission.deniedForever) {
         throw Exception('Location permissions are permanently denied.');
-      } 
+      }
 
-      Position position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
-      
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
       setState(() {
         _currentLocation = LatLng(position.latitude, position.longitude);
         _initialCenter = _currentLocation!;
         _isLoadingLocation = false;
       });
-      
-      _mapController.move(_initialCenter, 13);
 
+      _mapController.move(_initialCenter, 13);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -172,10 +176,11 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate: 'https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=$MAPTILER_KEY',
+                  urlTemplate:
+                      'https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=$MAPTILER_KEY',
                   userAgentPackageName: 'com.daanveer.app',
                 ),
-                
+
                 // Current Location
                 if (_currentLocation != null)
                   MarkerLayer(
@@ -194,18 +199,22 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                   data: (realNgos) {
                     // Combine real NGOs with dummy data
                     final List<Marker> allMarkers = [];
-                    
+
                     // Add dummy NGOs
                     for (var dummyNgo in _dummyNgos) {
                       final name = dummyNgo['name'] as String;
                       // Apply search filter
-                      if (_searchQuery.isNotEmpty && !name.toLowerCase().contains(_searchQuery)) {
+                      if (_searchQuery.isNotEmpty &&
+                          !name.toLowerCase().contains(_searchQuery)) {
                         continue;
                       }
-                      
+
                       allMarkers.add(
                         Marker(
-                          point: LatLng(dummyNgo['lat'] as double, dummyNgo['lng'] as double),
+                          point: LatLng(
+                            dummyNgo['lat'] as double,
+                            dummyNgo['lng'] as double,
+                          ),
                           width: 50,
                           height: 50,
                           child: GestureDetector(
@@ -215,17 +224,18 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                         ),
                       );
                     }
-                    
-                    // Add real NGOs from Firestore
+
+                    // Add real NGOs from Supabase
                     for (var ngo in realNgos) {
-                      double lat = ngo.ngoLat ?? 0.0;
-                      double lng = ngo.ngoLng ?? 0.0;
-                      
+                      final lat = (ngo['latitude'] as num?)?.toDouble() ?? 0.0;
+                      final lng = (ngo['longitude'] as num?)?.toDouble() ?? 0.0;
+
                       if (lat == 0.0 && lng == 0.0) continue;
-                      
+
                       // Apply search filter
-                      final name = ngo.ngoName ?? '';
-                      if (_searchQuery.isNotEmpty && !name.toLowerCase().contains(_searchQuery)) {
+                      final name = ngo['ngo_name']?.toString() ?? '';
+                      if (_searchQuery.isNotEmpty &&
+                          !name.toLowerCase().contains(_searchQuery)) {
                         continue;
                       }
 
@@ -241,7 +251,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                         ),
                       );
                     }
-                    
+
                     return MarkerLayer(markers: allMarkers);
                   },
                   loading: () {
@@ -249,13 +259,17 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                     final List<Marker> dummyMarkers = [];
                     for (var dummyNgo in _dummyNgos) {
                       final name = dummyNgo['name'] as String;
-                      if (_searchQuery.isNotEmpty && !name.toLowerCase().contains(_searchQuery)) {
+                      if (_searchQuery.isNotEmpty &&
+                          !name.toLowerCase().contains(_searchQuery)) {
                         continue;
                       }
-                      
+
                       dummyMarkers.add(
                         Marker(
-                          point: LatLng(dummyNgo['lat'] as double, dummyNgo['lng'] as double),
+                          point: LatLng(
+                            dummyNgo['lat'] as double,
+                            dummyNgo['lng'] as double,
+                          ),
                           width: 50,
                           height: 50,
                           child: GestureDetector(
@@ -273,7 +287,10 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                     for (var dummyNgo in _dummyNgos) {
                       dummyMarkers.add(
                         Marker(
-                          point: LatLng(dummyNgo['lat'] as double, dummyNgo['lng'] as double),
+                          point: LatLng(
+                            dummyNgo['lat'] as double,
+                            dummyNgo['lng'] as double,
+                          ),
                           width: 50,
                           height: 50,
                           child: GestureDetector(
@@ -297,7 +314,10 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
               child: Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(30),
@@ -318,7 +338,10 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                             controller: _searchController,
                             decoration: InputDecoration(
                               hintText: 'Search NGOs or Orphanages',
-                              hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 16),
+                              hintStyle: TextStyle(
+                                color: Colors.grey.shade500,
+                                fontSize: 16,
+                              ),
                               border: InputBorder.none,
                             ),
                             onChanged: (value) {
@@ -330,7 +353,11 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                         ),
                         if (_searchQuery.isNotEmpty)
                           IconButton(
-                            icon: Icon(Icons.clear, color: Colors.grey.shade600, size: 20),
+                            icon: Icon(
+                              Icons.clear,
+                              color: Colors.grey.shade600,
+                              size: 20,
+                            ),
                             onPressed: () {
                               _searchController.clear();
                               setState(() {
@@ -343,7 +370,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                       ],
                     ),
                   ),
-                  
+
                   // SUGGESTIONS DROPDOWN
                   if (_searchQuery.isNotEmpty)
                     Container(
@@ -364,7 +391,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                         data: (realNgos) {
                           // Combine and filter suggestions
                           final List<Map<String, dynamic>> suggestions = [];
-                          
+
                           // Add matching dummy NGOs
                           for (var dummyNgo in _dummyNgos) {
                             final name = dummyNgo['name'] as String;
@@ -377,21 +404,25 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                               });
                             }
                           }
-                          
+
                           // Add matching real NGOs
                           for (var ngo in realNgos) {
-                            final name = ngo.ngoName ?? '';
-                            if (name.toLowerCase().contains(_searchQuery) && 
-                                ngo.ngoLat != null && ngo.ngoLng != null) {
+                            final name = ngo['ngo_name']?.toString() ?? '';
+                            final lat = (ngo['latitude'] as num?)?.toDouble();
+                            final lng = (ngo['longitude'] as num?)?.toDouble();
+                            if (name.toLowerCase().contains(_searchQuery) &&
+                                lat != null &&
+                                lng != null) {
                               suggestions.add({
                                 'name': name,
-                                'address': ngo.address ?? 'No address',
+                                'address':
+                                    ngo['address']?.toString() ?? 'No address',
                                 'isDummy': false,
                                 'data': ngo,
                               });
                             }
                           }
-                          
+
                           if (suggestions.isEmpty) {
                             return Padding(
                               padding: const EdgeInsets.all(16.0),
@@ -401,7 +432,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                               ),
                             );
                           }
-                          
+
                           return ListView.builder(
                             shrinkWrap: true,
                             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -416,30 +447,47 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                                 ),
                                 title: Text(
                                   suggestion['name'],
-                                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                    fontSize: 14,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 subtitle: Text(
                                   suggestion['address'],
-                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade600,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 onTap: () {
                                   // Move map to this location and show details
                                   if (suggestion['isDummy']) {
-                                    final dummyNgo = suggestion['data'] as Map<String, dynamic>;
+                                    final dummyNgo =
+                                        suggestion['data']
+                                            as Map<String, dynamic>;
                                     final lat = dummyNgo['lat'] as double;
                                     final lng = dummyNgo['lng'] as double;
                                     _mapController.move(LatLng(lat, lng), 15);
                                     _showDummyNgoDetails(dummyNgo);
                                   } else {
-                                    final ngo = suggestion['data'] as UserModel;
-                                    _mapController.move(LatLng(ngo.ngoLat!, ngo.ngoLng!), 15);
+                                    final ngo =
+                                        suggestion['data']
+                                            as Map<String, dynamic>;
+                                    final lat =
+                                        (ngo['latitude'] as num?)?.toDouble() ??
+                                        0.0;
+                                    final lng =
+                                        (ngo['longitude'] as num?)
+                                            ?.toDouble() ??
+                                        0.0;
+                                    _mapController.move(LatLng(lat, lng), 15);
                                     _showNgoDetails(ngo);
                                   }
-                                  
+
                                   // Clear search
                                   _searchController.clear();
                                   setState(() {
@@ -500,7 +548,13 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text('NGO', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                        const Text(
+                          'NGO',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -516,7 +570,13 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text('You', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                        const Text(
+                          'You',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -530,28 +590,36 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                 color: Colors.black12,
                 child: const Center(child: CircularProgressIndicator()),
               ),
-              
+
             // ERROR
             if (_locationError != null)
-               Positioned(
-                top: 90, left: 20, right: 20,
+              Positioned(
+                top: 90,
+                left: 20,
+                right: 20,
                 child: Card(
                   color: Colors.red.shade50,
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),
                     child: Column(
                       children: [
-                        Text("Location Error: $_locationError", style: const TextStyle(color: Colors.red)),
-                        TextButton(onPressed: _determinePosition, child: const Text("Retry"))
+                        Text(
+                          "Location Error: $_locationError",
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                        TextButton(
+                          onPressed: _determinePosition,
+                          child: const Text("Retry"),
+                        ),
                       ],
                     ),
                   ),
                 ),
-               ),
+              ),
           ],
         ),
       ),
-      
+
       // RECENTER BUTTON
       floatingActionButton: FloatingActionButton(
         backgroundColor: Colors.white,
@@ -584,11 +652,22 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
     return const Icon(Icons.location_on, color: Color(0xFF00A86B), size: 45);
   }
 
-  void _showNgoDetails(UserModel ngo) {
+  void _showNgoDetails(Map<String, dynamic> ngo) {
+    final lat = (ngo['latitude'] as num?)?.toDouble();
+    final lng = (ngo['longitude'] as num?)?.toDouble();
+    final ngoName = ngo['ngo_name']?.toString() ?? 'Unknown NGO';
+    final address = ngo['address']?.toString() ?? 'No address available';
+    final phone = ngo['phone']?.toString() ?? '';
+    final isVerified = ngo['is_verified'] as bool? ?? false;
+
     String distanceStr = "Unknown";
-    if (_currentLocation != null && ngo.ngoLat != null && ngo.ngoLng != null) {
+    if (_currentLocation != null && lat != null && lng != null) {
       final Distance distance = const Distance();
-      final double meters = distance.as(LengthUnit.Meter, _currentLocation!, LatLng(ngo.ngoLat!, ngo.ngoLng!));
+      final double meters = distance.as(
+        LengthUnit.Meter,
+        _currentLocation!,
+        LatLng(lat, lng),
+      );
       if (meters > 1000) {
         distanceStr = "${(meters / 1000).toStringAsFixed(1)} km";
       } else {
@@ -623,7 +702,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              
+
               // Header with icon
               Row(
                 children: [
@@ -633,7 +712,11 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                       color: kPrimaryGreen.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(Icons.volunteer_activism, color: kPrimaryGreen, size: 28),
+                    child: Icon(
+                      Icons.volunteer_activism,
+                      color: kPrimaryGreen,
+                      size: 28,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -641,17 +724,24 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          ngo.ngoName ?? "Unknown NGO",
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                          ngoName,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                          ),
                           maxLines: 2,
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            if (ngo.isVerified)
+                            if (isVerified)
                               Row(
                                 children: const [
-                                  Icon(Icons.verified, color: Color(0xFF00A86B), size: 16),
+                                  Icon(
+                                    Icons.verified,
+                                    color: Color(0xFF00A86B),
+                                    size: 16,
+                                  ),
                                   SizedBox(width: 4),
                                   Text(
                                     'Verified',
@@ -663,12 +753,28 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                                   ),
                                 ],
                               ),
-                            if (ngo.isVerified) const SizedBox(width: 12),
-                            const Text('4.8', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            if (isVerified) const SizedBox(width: 12),
+                            const Text(
+                              '4.8',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
                             const SizedBox(width: 2),
-                            const Icon(Icons.star, color: Colors.amber, size: 14),
+                            const Icon(
+                              Icons.star,
+                              color: Colors.amber,
+                              size: 14,
+                            ),
                             const SizedBox(width: 2),
-                            Text('(124)', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                            Text(
+                              '(124)',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                              ),
+                            ),
                           ],
                         ),
                       ],
@@ -681,7 +787,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              
+
               // Info Cards
               Row(
                 children: [
@@ -705,7 +811,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              
+
               // Address section
               Container(
                 padding: const EdgeInsets.all(16),
@@ -716,7 +822,11 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.map_outlined, color: Colors.grey.shade700, size: 20),
+                    Icon(
+                      Icons.map_outlined,
+                      color: Colors.grey.shade700,
+                      size: 20,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -733,7 +843,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            ngo.address ?? 'No address available',
+                            address,
                             style: const TextStyle(fontSize: 14, height: 1.4),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -745,7 +855,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              
+
               // Action Buttons
               Row(
                 children: [
@@ -753,16 +863,26 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                     flex: 2,
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        final Uri launchUri = Uri(scheme: 'tel', path: ngo.phone);
-                        launchUrl(launchUri);
+                        if (phone.isNotEmpty) {
+                          final Uri launchUri = Uri(scheme: 'tel', path: phone);
+                          launchUrl(launchUri);
+                        }
                       },
                       icon: const Icon(Icons.call, size: 20),
-                      label: const Text("Call Now", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      label: const Text(
+                        "Call Now",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: kPrimaryGreen,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 18),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                         elevation: 0,
                       ),
                     ),
@@ -771,20 +891,31 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () {
-                        if (ngo.ngoLat != null && ngo.ngoLng != null) {
+                        if (lat != null && lng != null) {
                           final Uri mapUri = Uri.parse(
-                            'https://www.google.com/maps/dir/?api=1&destination=${ngo.ngoLat},${ngo.ngoLng}'
+                            'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng',
                           );
-                          launchUrl(mapUri, mode: LaunchMode.externalApplication);
+                          launchUrl(
+                            mapUri,
+                            mode: LaunchMode.externalApplication,
+                          );
                         }
                       },
                       icon: const Icon(Icons.navigation, size: 20),
-                      label: const Text("Navigate", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      label: const Text(
+                        "Navigate",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: kPrimaryGreen,
                         padding: const EdgeInsets.symmetric(vertical: 18),
                         side: BorderSide(color: kPrimaryGreen, width: 2),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                     ),
                   ),
@@ -798,7 +929,12 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
     );
   }
 
-  Widget _buildInfoCard(IconData icon, String label, String value, Color color) {
+  Widget _buildInfoCard(
+    IconData icon,
+    String label,
+    String value,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -842,7 +978,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
       final double meters = distance.as(
         LengthUnit.Meter,
         _currentLocation!,
-        LatLng(dummyNgo['lat'] as double, dummyNgo['lng'] as double)
+        LatLng(dummyNgo['lat'] as double, dummyNgo['lng'] as double),
       );
       if (meters > 1000) {
         distanceStr = "${(meters / 1000).toStringAsFixed(1)} km";
@@ -854,7 +990,9 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) {
         return Padding(
           padding: const EdgeInsets.all(24.0),
@@ -869,7 +1007,10 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                   Expanded(
                     child: Text(
                       dummyNgo['name'] as String,
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
                       maxLines: 2,
                     ),
                   ),
@@ -881,7 +1022,7 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              
+
               // Distance and Address
               Row(
                 children: [
@@ -898,13 +1039,16 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              
+
               // Verified Badge and Rating
               Row(
                 children: [
                   if (dummyNgo['verified'] as bool)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF00A86B).withOpacity(0.1),
                         borderRadius: BorderRadius.circular(20),
@@ -912,7 +1056,11 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: const [
-                          Icon(Icons.verified, color: Color(0xFF00A86B), size: 16),
+                          Icon(
+                            Icons.verified,
+                            color: Color(0xFF00A86B),
+                            size: 16,
+                          ),
                           SizedBox(width: 4),
                           Text(
                             'Verified NGO',
@@ -928,17 +1076,26 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                   const SizedBox(width: 12),
                   Row(
                     children: const [
-                      Text('4.8', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      Text(
+                        '4.8',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
                       SizedBox(width: 4),
                       Icon(Icons.star, color: Colors.amber, size: 16),
                       SizedBox(width: 4),
-                      Text('(124)', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                      Text(
+                        '(124)',
+                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                      ),
                     ],
                   ),
                 ],
               ),
               const SizedBox(height: 24),
-              
+
               // Action Buttons
               Row(
                 children: [
@@ -946,16 +1103,31 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                     flex: 2,
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        final Uri launchUri = Uri(scheme: 'tel', path: dummyNgo['phone'] as String);
+                        final Uri launchUri = Uri(
+                          scheme: 'tel',
+                          path: dummyNgo['phone'] as String,
+                        );
                         launchUrl(launchUri);
                       },
-                      icon: const Icon(Icons.call, size: 20, color: Colors.white),
-                      label: const Text("Call NGO", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      icon: const Icon(
+                        Icons.call,
+                        size: 20,
+                        color: Colors.white,
+                      ),
+                      label: const Text(
+                        "Call NGO",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: kPrimaryGreen,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         elevation: 0,
                       ),
                     ),
@@ -965,17 +1137,28 @@ class _NearbyNgosMapScreenState extends ConsumerState<NearbyNgosMapScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () {
                         final Uri mapUri = Uri.parse(
-                          'https://www.google.com/maps/dir/?api=1&destination=${dummyNgo['lat']},${dummyNgo['lng']}'
+                          'https://www.google.com/maps/dir/?api=1&destination=${dummyNgo['lat']},${dummyNgo['lng']}',
                         );
                         launchUrl(mapUri, mode: LaunchMode.externalApplication);
                       },
                       icon: const Icon(Icons.navigation, size: 20),
-                      label: const Text("Navigate", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      label: const Text(
+                        "Navigate",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.black87,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        side: BorderSide(color: Colors.grey.shade300, width: 1.5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        side: BorderSide(
+                          color: Colors.grey.shade300,
+                          width: 1.5,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),

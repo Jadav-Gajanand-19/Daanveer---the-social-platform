@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/donation_provider.dart';
-import '../auth/login_screen.dart' show customPrimary;
+import '../../utils/map_extensions.dart';
 import 'incoming_requests_screen.dart';
 import 'ngo_community_screen.dart';
 import 'ngo_analytics_screen.dart';
@@ -16,16 +15,19 @@ class NgoDashboard extends ConsumerStatefulWidget {
   ConsumerState<NgoDashboard> createState() => _NgoDashboardState();
 }
 
-
 class _NgoDashboardState extends ConsumerState<NgoDashboard> {
   int _selectedIndex = 0;
+  int _selectedFilter = 0;
 
   // Screens for each tab
-  final List<Widget> _screens = [
-    const _NgoFeedTab(),           // 0. Feed (Home/Dashboard)
-    const NgoCommunityScreen(),    // 1. Community
-    const NgoAnalyticsScreen(),    // 2. Analytics
-    const NgoMyProfileScreen(),    // 3. Profile
+  List<Widget> get _screens => [
+    _NgoFeedTab(
+      selectedFilter: _selectedFilter,
+      onFilterChanged: (index) => setState(() => _selectedFilter = index),
+    ),
+    const NgoCommunityScreen(),
+    const NgoAnalyticsScreen(),
+    const NgoMyProfileScreen(),
   ];
 
   void _onItemTapped(int index) {
@@ -36,434 +38,989 @@ class _NgoDashboardState extends ConsumerState<NgoDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    // Colors
-    const activeColor = Color(0xFF00A86B); 
-    const inactiveColor = Colors.grey;
+    // Colors based on HTML design
+    const primaryColor = Color(0xFF00A86B);
+    const backgroundColor = Color(0xFFF5F8F7);
+    const textMain = Color(0xFF111A22);
+    const textSub = Color(0xFF57636C);
 
     return Scaffold(
-      body: _screens[_selectedIndex],
-      // FAB in the Middle
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // TODO: Action for FAB (e.g., Create Post or Scan QR)
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Create Post (Coming Soon)")));
-        },
-        backgroundColor: Colors.black, // Dark FAB as per some modern designs, or Primary Green
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white, size: 30),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      
-      // Bottom Bar with Notch
-      bottomNavigationBar: BottomAppBar(
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8.0,
-        color: Colors.white,
-        elevation: 10,
-        child: SizedBox(
-          height: 60,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Left Side
-              Row(
-                children: [
-                  _buildBottomNavItem(Icons.grid_view_rounded, 'Feed', 0, activeColor, inactiveColor),
-                  const SizedBox(width: 20),
-                  _buildBottomNavItem(Icons.people_alt_rounded, 'Community', 1, activeColor, inactiveColor),
+      backgroundColor: backgroundColor,
+      body: Stack(
+        children: [
+          _screens[_selectedIndex],
+          // Floating Action Button
+          Positioned(
+            bottom: 96,
+            right: 20,
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: textMain,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.15),
+                    blurRadius: 30,
+                    offset: const Offset(0, 15),
+                    spreadRadius: -5,
+                  ),
                 ],
               ),
-              // Right Side
-              Row(
-                children: [
-                  _buildBottomNavItem(Icons.bar_chart_rounded, 'Analytics', 2, activeColor, inactiveColor),
-                  const SizedBox(width: 20),
-                  _buildBottomNavItem(Icons.person_rounded, 'Profile', 3, activeColor, inactiveColor),
-                ],
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text("Create Post (Coming Soon)"),
+                      ),
+                    );
+                  },
+                  customBorder: const CircleBorder(),
+                  child: const Icon(Icons.add, color: Colors.white, size: 28),
+                ),
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
-    );
-  }
-
-  Widget _buildBottomNavItem(IconData icon, String label, int index, Color activeColor, Color inactiveColor) {
-    final isSelected = _selectedIndex == index;
-    return InkWell(
-      onTap: () => _onItemTapped(index),
-      borderRadius: BorderRadius.circular(30),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
+      // Bottom Navigation Bar
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Colors.grey.shade100)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 20,
+              offset: const Offset(0, -5),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.only(
+          left: 24,
+          right: 24,
+          top: 12,
+          bottom: 24,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(icon, color: isSelected ? activeColor : inactiveColor, size: 26),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(color: isSelected ? activeColor : inactiveColor, fontSize: 10, fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal)),
+            _buildNavItem(Icons.grid_view_rounded, 'Feed', 0, primaryColor),
+            _buildNavItem(Icons.groups_rounded, 'Community', 1, primaryColor),
+            _buildNavItem(
+              Icons.bar_chart_rounded,
+              'Analytics',
+              2,
+              primaryColor,
+            ),
+            _buildNavItem(Icons.person_rounded, 'Profile', 3, primaryColor),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildNavItem(
+    IconData icon,
+    String label,
+    int index,
+    Color activeColor,
+  ) {
+    final isSelected = _selectedIndex == index;
+    return InkWell(
+      onTap: () => _onItemTapped(index),
+      borderRadius: BorderRadius.circular(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            color: isSelected ? activeColor : Colors.grey.shade400,
+            size: 26,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? activeColor : Colors.grey.shade400,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-// --- TAB 0: FEED (Refined Design) ---
+// --- TAB 0: FEED (Exact HTML Replica) ---
 class _NgoFeedTab extends ConsumerWidget {
-  const _NgoFeedTab();
+  final int selectedFilter;
+  final Function(int) onFilterChanged;
+
+  const _NgoFeedTab({
+    required this.selectedFilter,
+    required this.onFilterChanged,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userModel = ref.watch(currentUserProvider).value;
-    final ngoName = userModel?.ngoName ?? 'Sunshine Foundation'; // Fallback to design name for demo
+    final ngoName = userModel?.ngoName ?? 'Sunshine Foundation';
     final donationsAsync = ref.watch(pendingDonationsProvider);
-    
-    // Light Theme Colors
-    const backgroundColor = Color(0xFFF9FAFB); 
-    const cardColor = Colors.white;
-    const primaryColor = Color(0xFF00A86B); 
-    const textColor = Color(0xFF1F2937);
+
+    // Colors from HTML design
+    const primaryColor = Color(0xFF00A86B);
+    const primaryLight = Color(0xFFE6F6F0);
+    const backgroundColor = Color(0xFFF5F8F7);
+    const textMain = Color(0xFF111A22);
+    const textSub = Color(0xFF57636C);
+
+    final filterOptions = ['All Needs', 'Food', 'Clothes', 'Books', 'Toys'];
 
     return Scaffold(
       backgroundColor: backgroundColor,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('NGO Feed', style: TextStyle(color: Colors.black, fontSize: 22, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text('Hello, $ngoName', style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
-                    ],
-                  ),
-                  Container(
-                    width: 45, height: 45,
-                    decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10)]),
-                    child: const Icon(Icons.notifications_outlined, color: Colors.black),
-                  )
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // 2. Community Impact Card
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 20, offset: const Offset(0, 4))],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Community Impact', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(20)),
-                          child: const Text('This Month', style: TextStyle(color: primaryColor, fontSize: 11, fontWeight: FontWeight.bold)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildImpactCircle('1,204', 'Lives Touched', Icons.volunteer_activism, const Color(0xFFE0F2F1)), // Light Teal
-                        _buildImpactCircle('850kg', 'Food Distributed', Icons.inventory_2_outlined, const Color(0xFFF1F8E9)), // Light Green
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    const Divider(height: 1),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // Stacked Avatars
-                        SizedBox(
-                          width: 100,
-                          height: 30,
-                          child: Stack(
-                            children: [
-                              _buildAvatar(0, Colors.orange),
-                              _buildAvatar(20, Colors.blue),
-                              _buildAvatar(40, Colors.purple),
-                              Positioned(left: 60, child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Text('+42', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)))),
-                            ],
-                          ),
-                        ),
-                        InkWell(
-                          onTap: (){},
-                          child: Row(
-                            children: const [
-                              Text('View Report', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 13)),
-                              SizedBox(width: 4),
-                              Icon(Icons.arrow_forward, color: primaryColor, size: 16),
-                            ],
-                          ),
-                        )
-                      ],
-                    )
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // 3. Available Donations Filter
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildFilterChip('All Needs', true),
-                    const SizedBox(width: 12),
-                    _buildFilterChip('Food', false),
-                    const SizedBox(width: 12),
-                    _buildFilterChip('Clothes', false),
-                    const SizedBox(width: 12),
-                    _buildFilterChip('Books', false),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // 4. Available Donations List
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Available Donations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  GestureDetector(
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const IncomingRequestsScreen())),
-                    child: const Text('See All', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              donationsAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator(color: primaryColor)),
-                error: (e, _) => Text('Error loading donations: $e'),
-                data: (donations) {
-                  if (donations.isEmpty) return const Center(child: Text("No donations available right now.", style: TextStyle(color: Colors.grey)));
-                  // Show max 3 items here
-                  return Column(
-                    children: donations.take(3).map((donation) => _buildDonationCard(donation, context)).toList(),
-                  );
-                },
-              ),
-              
-              const SizedBox(height: 30),
-              
-              // 5. Real-time NGO Posts Section
-              const Text('Community Updates', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              // Mock Posts for now
-              _buildPostCard('Helping Hands', '2h ago', 'We just distributed 500 meal kits in Dharavi!', Icons.favorite, 245),
-              _buildPostCard('EduCare Foundation', '5h ago', 'Looking for volunteers for our weekend drive. DM us!', Icons.comment, 12),
-              
-              const SizedBox(height: 80), // Footer spacing
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildImpactCircle(String value, String label, IconData icon, Color bgColor) {
-    return Container(
-      width: 140,
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      decoration: BoxDecoration(
-        color: bgColor, // Very light background
-        shape: BoxShape.circle, 
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      body: Column(
         children: [
-          Icon(icon, color: const Color(0xFF00695C), size: 28),
-          const SizedBox(height: 8),
-          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black)),
-          const SizedBox(height: 4),
-          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          // Header
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.03),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        // Logo Circle
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: primaryColor.withOpacity(0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'D',
+                              style: TextStyle(
+                                color: primaryColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'NGO Feed',
+                              style: TextStyle(
+                                color: textMain,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Hello, $ngoName',
+                              style: const TextStyle(
+                                color: textSub,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    // Notification Button
+                    Stack(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade50,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.notifications_outlined,
+                            color: textMain,
+                            size: 22,
+                          ),
+                        ),
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade500,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Scrollable Content
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Community Impact Card
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.08),
+                            blurRadius: 40,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Stack(
+                        children: [
+                          // Background decorations
+                          Positioned(
+                            right: -16,
+                            top: -16,
+                            child: Container(
+                              width: 96,
+                              height: 96,
+                              decoration: BoxDecoration(
+                                color: primaryColor.withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: -16,
+                            bottom: -16,
+                            child: Container(
+                              width: 80,
+                              height: 80,
+                              decoration: BoxDecoration(
+                                color: primaryColor.withOpacity(0.05),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                          // Content
+                          Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Community Impact',
+                                      style: TextStyle(
+                                        color: textMain,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 18,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: primaryColor.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: const Text(
+                                        'This Month',
+                                        style: TextStyle(
+                                          color: primaryColor,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                // Stats Grid
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: backgroundColor,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Icon(
+                                              Icons.volunteer_activism,
+                                              color: primaryColor,
+                                              size: 24,
+                                            ),
+                                            const SizedBox(height: 4),
+                                            const Text(
+                                              '1,204',
+                                              style: TextStyle(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.bold,
+                                                color: textMain,
+                                              ),
+                                            ),
+                                            const Text(
+                                              'Lives Touched',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: textSub,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: backgroundColor,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Icon(
+                                              Icons.inventory_2_outlined,
+                                              color: primaryColor,
+                                              size: 24,
+                                            ),
+                                            const SizedBox(height: 4),
+                                            const Text(
+                                              '850kg',
+                                              style: TextStyle(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.bold,
+                                                color: textMain,
+                                              ),
+                                            ),
+                                            const Text(
+                                              'Food Distributed',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: textSub,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                const Divider(height: 1),
+                                const SizedBox(height: 16),
+                                // Footer with avatars and View Report
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    // Stacked Avatars
+                                    SizedBox(
+                                      width: 120,
+                                      height: 32,
+                                      child: Stack(
+                                        children: [
+                                          _buildStackedAvatar(
+                                            0,
+                                            'https://i.pravatar.cc/100?img=1',
+                                          ),
+                                          _buildStackedAvatar(
+                                            20,
+                                            'https://i.pravatar.cc/100?img=2',
+                                          ),
+                                          _buildStackedAvatar(
+                                            40,
+                                            'https://i.pravatar.cc/100?img=3',
+                                          ),
+                                          Positioned(
+                                            left: 60,
+                                            child: Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: BoxDecoration(
+                                                color: Colors.grey.shade100,
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: Colors.white,
+                                                  width: 2,
+                                                ),
+                                              ),
+                                              child: const Center(
+                                                child: Text(
+                                                  '+42',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: textSub,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    InkWell(
+                                      onTap: () {},
+                                      child: Row(
+                                        children: const [
+                                          Text(
+                                            'View Report',
+                                            style: TextStyle(
+                                              color: primaryColor,
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          SizedBox(width: 4),
+                                          Icon(
+                                            Icons.arrow_forward,
+                                            color: primaryColor,
+                                            size: 16,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Filter Chips
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: filterOptions.asMap().entries.map((entry) {
+                          final index = entry.key;
+                          final label = entry.value;
+                          final isSelected = selectedFilter == index;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: GestureDetector(
+                              onTap: () => onFilterChanged(index),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? textMain : Colors.white,
+                                  borderRadius: BorderRadius.circular(50),
+                                  border: isSelected
+                                      ? null
+                                      : Border.all(color: Colors.grey.shade200),
+                                  boxShadow: isSelected
+                                      ? [
+                                          BoxShadow(
+                                            color: Colors.black.withOpacity(
+                                              0.1,
+                                            ),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: isSelected ? Colors.white : textSub,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Available Donations Section
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Available Donations',
+                              style: TextStyle(
+                                color: textMain,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const IncomingRequestsScreen(),
+                                ),
+                              ),
+                              child: const Text(
+                                'See All',
+                                style: TextStyle(
+                                  color: primaryColor,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Donation Cards - Using Static Data for exact replica
+                        _buildDonationCard(
+                          imageUrl:
+                              'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=200',
+                          category: 'FOOD',
+                          title: 'Fresh Vegetables Surplus',
+                          description:
+                              'Approx 15kg of fresh carrots and potatoes available for immediate pickup.',
+                          distance: '2.5 km away',
+                          time: '2h ago',
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDonationCard(
+                          imageUrl:
+                              'https://images.unsplash.com/photo-1524578271613-d550eacf6090?w=200',
+                          category: 'BOOKS',
+                          title: 'School Textbooks (Gr 5-8)',
+                          description:
+                              'Box of mathematics and science textbooks in good condition.',
+                          distance: '4.1 km away',
+                          time: '5h ago',
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDonationCard(
+                          imageUrl:
+                              'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?w=200',
+                          category: 'CLOTHES',
+                          title: 'Winter Jackets Bundle',
+                          description:
+                              'Assorted sizes of winter wear suitable for children aged 10-14.',
+                          distance: '1.8 km away',
+                          time: '1d ago',
+                        ),
+
+                        // Dynamic donations from provider
+                        donationsAsync.when(
+                          loading: () => const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: primaryColor,
+                              ),
+                            ),
+                          ),
+                          error: (e, _) => Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Text('Error: $e'),
+                          ),
+                          data: (donations) {
+                            if (donations.isEmpty)
+                              return const SizedBox.shrink();
+                            return Column(
+                              children: donations.take(3).map((donation) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 16),
+                                  child: _buildDynamicDonationCard(donation),
+                                );
+                              }).toList(),
+                            );
+                          },
+                        ),
+
+                        const SizedBox(height: 100),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildAvatar(double left, Color color) {
+  Widget _buildStackedAvatar(double left, String imageUrl) {
     return Positioned(
       left: left,
       child: Container(
+        width: 32,
+        height: 32,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 2),
-        ),
-        child: CircleAvatar(
-          radius: 12,
-          backgroundColor: color.withOpacity(0.2),
-          child: Icon(Icons.person, size: 14, color: color),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(String label, bool isSelected) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFF111827) : Colors.white, // Dark for selected, White for others
-        borderRadius: BorderRadius.circular(30),
-        border: isSelected ? null : Border.all(color: Colors.grey.shade200),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isSelected ? Colors.white : Colors.grey.shade600,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDonationCard(dynamic donation, BuildContext context) {
-    // Determine category style
-    Color bgGradientStart;
-    Color bgGradientEnd;
-    IconData catIcon;
-    
-    switch (donation.category.toString().toLowerCase()) {
-      case 'food':
-        bgGradientStart = const Color(0xFFFFCC80); // Lighter Orange
-        bgGradientEnd = const Color(0xFFEF6C00); // Darker Orange
-        catIcon = Icons.restaurant;
-        break;
-      case 'books':
-        bgGradientStart = const Color(0xFFE1BEE7);
-        bgGradientEnd = const Color(0xFF8E24AA);
-        catIcon = Icons.menu_book;
-        break;
-      case 'clothes':
-        bgGradientStart = const Color(0xFFBBDEFB);
-        bgGradientEnd = const Color(0xFF1976D2);
-        catIcon = Icons.checkroom;
-        break;
-      default:
-        bgGradientStart = const Color(0xFFE0E0E0);
-        bgGradientEnd = const Color(0xFF616161);
-        catIcon = Icons.category;
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 15, offset: const Offset(0, 4))],
-      ),
-      child: Row(
-        children: [
-          // Graphic Circle on Left
-          Container(
-            width: 80, height: 80,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [bgGradientStart, bgGradientEnd], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: Colors.white.withOpacity(0.9), borderRadius: BorderRadius.circular(12)),
-              child: Text(donation.category.toString().toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-            ),
+          image: DecorationImage(
+            image: NetworkImage(imageUrl),
+            fit: BoxFit.cover,
           ),
-          const SizedBox(width: 16),
-          // Info
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Available: ${donation.items.length} Items', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 4),
-                Text(
-                  donation.notes ?? 'No detailed description.',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.location_on, size: 14, color: Colors.grey.shade500),
-                    const SizedBox(width: 4),
-                    Text('2.5 km away', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(20)),
-                      child: const Text('Claim', style: TextStyle(color: Color(0xFF00A86B), fontWeight: FontWeight.bold, fontSize: 12)),
-                    )
-                  ],
-                )
-              ],
-            ),
-          )
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildPostCard(String author, String time, String content, IconData icon, int count) {
+  Widget _buildDonationCard({
+    required String imageUrl,
+    required String category,
+    required String title,
+    required String description,
+    required String distance,
+    required String time,
+  }) {
+    const primaryColor = Color(0xFF00A86B);
+    const textMain = Color(0xFF111A22);
+    const textSub = Color(0xFF57636C);
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade100),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(radius: 16, backgroundColor: Colors.blueGrey, child: Icon(Icons.apartment, size: 16, color: Colors.white)),
-              const SizedBox(width: 10),
-              Column(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            // Image with category badge
+            Stack(
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: Colors.grey.shade300,
+                          child: const Icon(Icons.image, color: Colors.grey),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.9),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      category,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: textMain,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 16),
+            // Content
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(author, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  Text(time, style: TextStyle(color: Colors.grey.shade400, fontSize: 11)),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            color: textMain,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        time,
+                        style: const TextStyle(color: textSub, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    description,
+                    style: const TextStyle(color: textSub, fontSize: 14),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on,
+                            size: 14,
+                            color: textSub,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            distance,
+                            style: const TextStyle(
+                              color: textSub,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: primaryColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: const Text(
+                          'Claim',
+                          style: TextStyle(
+                            color: primaryColor,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDynamicDonationCard(dynamic donation) {
+    const primaryColor = Color(0xFF00A86B);
+    const textMain = Color(0xFF111A22);
+    const textSub = Color(0xFF57636C);
+
+    String category = donation.category?.toString().toUpperCase() ?? 'OTHER';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade100),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          const SizedBox(height: 10),
-          Text(content, style: const TextStyle(fontSize: 14)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(icon, size: 20, color: Colors.redAccent),
-              const SizedBox(width: 6),
-              Text('$count', style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(width: 20),
-              const Icon(Icons.comment_outlined, size: 20, color: Colors.grey),
-              const SizedBox(width: 6),
-              const Text('Comment', style: TextStyle(fontWeight: FontWeight.w500)),
-            ],
-          )
         ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            // Image placeholder with category badge
+            Stack(
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.image, color: Colors.grey, size: 40),
+                ),
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.9),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      category,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: textMain,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 16),
+            // Content
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Available: ${donation.items?.length ?? 0} Items',
+                          style: const TextStyle(
+                            color: textMain,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const Text(
+                        'Now',
+                        style: TextStyle(color: textSub, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    donation.notes ?? 'No description available.',
+                    style: const TextStyle(color: textSub, fontSize: 14),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: const [
+                          Icon(Icons.location_on, size: 14, color: textSub),
+                          SizedBox(width: 4),
+                          Text(
+                            'Nearby',
+                            style: TextStyle(color: textSub, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: primaryColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: const Text(
+                          'Claim',
+                          style: TextStyle(
+                            color: primaryColor,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

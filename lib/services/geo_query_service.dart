@@ -1,61 +1,118 @@
 // lib/services/geo_query_service.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:geoflutterfire2/geoflutterfire2.dart';
-import '../models/donation_model.dart';
-import '../utils/constants.dart';
+// Now using Supabase - geo-queries are done with PostGIS or client-side filtering
+import 'dart:math';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class GeoQueryService {
-  final FirebaseFirestore _firestore;
-  final GeoFlutterFire _geo;
-  final CollectionReference _donationsCollection; 
-  
-  // FIX 1: Initialize CollectionReference in the constructor body
-  GeoQueryService(this._firestore) 
-      : _geo = GeoFlutterFire(),
-      _donationsCollection = _firestore.collection(FirestoreCollections.donations); 
+  final SupabaseClient _supabase;
 
-  // 1. Calculate GeoPoint and GeoHash
-  GeoFirePoint calculateGeoPoint(double lat, double lng) {
-    return _geo.point(latitude: lat, longitude: lng);
+  GeoQueryService({SupabaseClient? supabase})
+    : _supabase = supabase ?? Supabase.instance.client;
+
+  // Calculate distance between two points in km using Haversine formula
+  double calculateDistance(double lat1, double lng1, double lat2, double lng2) {
+    const double earthRadius = 6371; // km
+
+    final double dLat = _toRadians(lat2 - lat1);
+    final double dLng = _toRadians(lng2 - lng1);
+
+    final double a =
+        sin(dLat / 2) * sin(dLat / 2) +
+        cos(_toRadians(lat1)) *
+            cos(_toRadians(lat2)) *
+            sin(dLng / 2) *
+            sin(dLng / 2);
+
+    final double c = 2 * atan2(sqrt(a), sqrt(1 - a));
+
+    return earthRadius * c;
   }
 
-  // 2. Save Donation with GeoHash
-  Future<void> createGeoDonationRequest(DonationModel donation, double lat, double lng) async {
-    final GeoFirePoint geoPoint = calculateGeoPoint(lat, lng);
-    
-    // Create the data map, overriding the GeoPoint and GeoHash fields
-    final Map<String, dynamic> donationData = donation.toFirestore();
-    donationData['geoHash'] = geoPoint.hash;
-    
-    // FIX 2: Using .geoPoint (capital 'P') for the Firestore GeoPoint
-    donationData['pickupLocation'] = geoPoint.geoPoint; 
-    
-    await _donationsCollection.add(donationData);
+  double _toRadians(double degrees) {
+    return degrees * pi / 180;
   }
 
-  // 3. Real-Time Stream for Nearby Pending Donations (Core NGO Matching Logic)
-  Stream<List<DonationModel>> streamNearbyDonations({
-    required double ngoLat, 
-    required double ngoLng, 
+  // Create Donation with location
+  Future<Map<String, dynamic>> createGeoDonationRequest({
+    required Map<String, dynamic> donationData,
+    required double lat,
+    required double lng,
+  }) async {
+    donationData['latitude'] = lat;
+    donationData['longitude'] = lng;
+    donationData['status'] = 'pending';
+    donationData['created_at'] = DateTime.now().toIso8601String();
+    donationData['updated_at'] = DateTime.now().toIso8601String();
+
+    final response = await _supabase
+        .from('donations')
+        .insert(donationData)
+        .select()
+        .single();
+
+    return response;
+  }
+
+  // Get nearby pending donations (client-side filtering)
+  Future<List<Map<String, dynamic>>> getNearbyDonations({
+    required double ngoLat,
+    required double ngoLng,
+    required double radiusKm,
+  }) async {
+    // Get all pending donations
+    final response = await _supabase
+        .from('donations')
+        .select()
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+
+    final List<Map<String, dynamic>> donations =
+        List<Map<String, dynamic>>.from(response);
+
+    // Filter by distance client-side
+    return donations.where((donation) {
+      final double? donationLat = donation['latitude']?.toDouble();
+      final double? donationLng = donation['longitude']?.toDouble();
+
+      if (donationLat == null || donationLng == null) return false;
+
+      final double distance = calculateDistance(
+        ngoLat,
+        ngoLng,
+        donationLat,
+        donationLng,
+      );
+      return distance <= radiusKm;
+    }).toList();
+  }
+
+  // Stream nearby donations
+  Stream<List<Map<String, dynamic>>> streamNearbyDonations({
+    required double ngoLat,
+    required double ngoLng,
     required double radiusKm,
   }) {
-    final center = _geo.point(latitude: ngoLat, longitude: ngoLng);
-    
-    // Create the GeoHash query stream: Filters by status (pending) and location (radius)
-    final Stream<List<DocumentSnapshot>> queryStream = _geo.collection(
-      collectionRef: _donationsCollection.where('status', isEqualTo: DonationStatus.pending.toString().split('.').last),
-    ).within(
-      center: center,
-      radius: radiusKm,
-      field: 'pickupLocation', // Field containing the GeoPoint
-      // FIX 3: Removed the invalid 'geohashField' parameter
-      strictMode: true,
-    );
+    return _supabase
+        .from('donations')
+        .stream(primaryKey: ['id'])
+        .eq('status', 'pending')
+        .order('created_at', ascending: false)
+        .map((donations) {
+          // Filter by distance client-side
+          return donations.where((donation) {
+            final double? donationLat = donation['latitude']?.toDouble();
+            final double? donationLng = donation['longitude']?.toDouble();
 
-    // Map the DocumentSnapshots back into DonationModel objects
-    return queryStream.map((snapshotList) {
-      // FIX 4: Removed the extra closing parenthesis that caused the final error
-      return snapshotList.map((doc) => DonationModel.fromFirestore(doc)).toList();
-    });
+            if (donationLat == null || donationLng == null) return false;
+
+            final double distance = calculateDistance(
+              ngoLat,
+              ngoLng,
+              donationLat,
+              donationLng,
+            );
+            return distance <= radiusKm;
+          }).toList();
+        });
   }
 }
