@@ -31,9 +31,12 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
 
   // Image Picker
   final ImagePicker _picker = ImagePicker();
-  XFile? _imageFile;
+  List<XFile> _imageFiles = [];
   // Hold existing image URL if editing
-  String? _existingImageUrl;
+  List<String> _existingImageUrls = [];
+
+  // Loading State
+  bool _isPublishing = false;
 
   // Controllers for Update Tab
   late final TextEditingController _updateTitleController;
@@ -89,8 +92,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       unit = post['unit'] ?? 'Kg';
 
       final images = post['images'] as List?;
-      if (images != null && images.isNotEmpty) {
-        _existingImageUrl = images.first;
+      if (images != null) {
+        _existingImageUrls = List<String>.from(images);
       }
     }
 
@@ -130,10 +133,17 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
 
   Future<void> _pickImage() async {
     try {
-      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-      if (image != null) {
+      final List<XFile> images = await _picker.pickMultiImage();
+      if (images.isNotEmpty) {
         setState(() {
-          _imageFile = image;
+          _imageFiles.addAll(images);
+          // Limit to 5
+          if (_imageFiles.length > 5) {
+            _imageFiles = _imageFiles.sublist(0, 5);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Max 5 photos allowed')),
+            );
+          }
         });
       }
     } catch (e) {
@@ -241,9 +251,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
               child: Consumer(
                 builder: (context, ref, _) {
                   return ElevatedButton(
-                    onPressed: () {
-                      _publish(ref);
-                    },
+                    onPressed: _isPublishing
+                        ? null
+                        : () {
+                            _publish(ref);
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       shape: RoundedRectangleBorder(
@@ -251,25 +263,34 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                       ),
                       elevation: 0,
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          _buttonText,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                    child: _isPublishing
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _buttonText,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(
+                                Icons.send_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.send_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ],
-                    ),
                   );
                 },
               ),
@@ -680,43 +701,35 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           height: 200,
           width: double.infinity,
           decoration: BoxDecoration(
+            color: Colors.grey.shade100,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.grey.shade200),
-            image: const DecorationImage(
-              image: NetworkImage(
-                'https://img.freepik.com/free-vector/children-reading-books-illustration_1308-2748.jpg',
-              ),
-              fit: BoxFit.cover,
-            ),
           ),
-          child: Stack(
-            children: [
-              Positioned(
-                bottom: 12,
-                left: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.6),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: const [
-                      Icon(Icons.image, color: Colors.white, size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        'Cover Image',
-                        style: TextStyle(color: Colors.white, fontSize: 12),
-                      ),
-                    ],
+          child: _imageFiles.isNotEmpty || _existingImageUrls.isNotEmpty
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: _imageFiles.isNotEmpty
+                      ? (kIsWeb
+                            ? Image.network(
+                                _imageFiles.first.path,
+                                fit: BoxFit.cover,
+                              )
+                            : Image.file(
+                                File(_imageFiles.first.path),
+                                fit: BoxFit.cover,
+                              ))
+                      : Image.network(
+                          _existingImageUrls.first,
+                          fit: BoxFit.cover,
+                        ),
+                )
+              : Center(
+                  child: Icon(
+                    Icons.image_outlined,
+                    size: 40,
+                    color: Colors.grey.shade400,
                   ),
                 ),
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 16),
 
@@ -775,72 +788,122 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            GestureDetector(
-              onTap: _pickImage,
-              child: Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: primaryColor.withOpacity(0.3),
-                    width: 1,
-                    style: BorderStyle.solid,
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: _pickImage,
+                child: Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    color: primaryColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: primaryColor.withOpacity(0.3),
+                      width: 1,
+                      style: BorderStyle.solid,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(
+                        Icons.add_a_photo_outlined,
+                        color: primaryColor,
+                        size: 28,
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Add Photo',
+                        style: TextStyle(
+                          color: primaryColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: _imageFile != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: kIsWeb
-                            ? Image.network(_imageFile!.path, fit: BoxFit.cover)
-                            : Image.file(
-                                File(_imageFile!.path),
-                                fit: BoxFit.cover,
-                              ),
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          Icon(
-                            Icons.add_a_photo_outlined,
-                            color: primaryColor,
-                            size: 28,
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Add Photo',
-                            style: TextStyle(
-                              color: primaryColor,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
               ),
+              const SizedBox(width: 12),
+              // New Images
+              ..._imageFiles.map(
+                (file) => Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: _buildImageItem(file: file),
+                ),
+              ),
+              // Existing Images (Edit Mode)
+              ..._existingImageUrls.map(
+                (url) => Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: _buildImageItem(url: url),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImageItem({XFile? file, String? url}) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: file != null
+                ? (kIsWeb
+                      ? Image.network(file.path, fit: BoxFit.cover)
+                      : Image.file(File(file.path), fit: BoxFit.cover))
+                : Image.network(url!, fit: BoxFit.cover),
+          ),
+        ),
+        Positioned(
+          top: -6,
+          right: -6,
+          child: GestureDetector(
+            onTap: () {
+              setState(() {
+                if (file != null) {
+                  _imageFiles.remove(file);
+                } else {
+                  _existingImageUrls.remove(url);
+                }
+              });
+            },
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: Color(0xFF616161),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close, color: Colors.white, size: 12),
             ),
-            const SizedBox(width: 12),
-            // Mock Image 1
-            _buildImagePreview(
-              'https://img.freepik.com/free-vector/children-reading-books-illustration_1308-2748.jpg',
-            ),
-            const SizedBox(width: 12),
-            // Mock Image 2
-            _buildImagePreview(
-              'https://img.freepik.com/free-photo/stack-neatly-folded-clothes_23-2148008851.jpg',
-            ),
-          ],
+          ),
         ),
       ],
     );
   }
 
   Future<void> _publish(WidgetRef ref) async {
+    if (_isPublishing) return;
+    setState(() => _isPublishing = true);
+
     final user = ref.read(currentUserProvider).value;
     if (user == null) {
+      setState(() => _isPublishing = false);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -856,6 +919,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     if (_selectedTab == 0) {
       if (_titleController.text.isEmpty ||
           _descriptionController.text.isEmpty) {
+        setState(() => _isPublishing = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please fill in Title and Description')),
         );
@@ -872,6 +936,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     } else if (_selectedTab == 1) {
       if (_updateTitleController.text.isEmpty ||
           _updateContentController.text.isEmpty) {
+        setState(() => _isPublishing = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please fill in Title and Content')),
         );
@@ -888,16 +953,18 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       requestData['media_caption'] = _storyCaptionController.text;
     }
 
-    // Upload Image if selected
-    List<String> imageUrls = [];
-    if (_imageFile != null) {
-      try {
-        final bytes = await _imageFile!.readAsBytes();
-        final fileExt = _imageFile!.name.split('.').last;
-        final fileName = '${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+    // Upload Images
+    List<String> imageUrls = [..._existingImageUrls]; // Start with existing
+    final supabase = Supabase.instance.client;
+
+    try {
+      for (var file in _imageFiles) {
+        final bytes = await file.readAsBytes();
+        final fileExt = file.name.split('.').last;
+        final fileName =
+            '${DateTime.now().millisecondsSinceEpoch}_${file.name.hashCode}.$fileExt';
         final filePath = '$ngoId/$fileName';
 
-        final supabase = Supabase.instance.client;
         await supabase.storage
             .from('ngo_requests')
             .uploadBinary(
@@ -910,23 +977,10 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
             .from('ngo_requests')
             .getPublicUrl(filePath);
         imageUrls.add(imageUrl);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Error uploading image: $e')));
-        }
-        return; // Stop if upload fails
       }
-    } else {
-      // Keep existing image if editing and no new image selected
-      if (widget.postToEdit != null && _existingImageUrl != null) {
-        imageUrls.add(_existingImageUrl!);
-      }
-    }
-    requestData['images'] = imageUrls;
 
-    try {
+      requestData['images'] = imageUrls;
+
       if (widget.postToEdit != null) {
         // Update
         await ref
@@ -949,6 +1003,10 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isPublishing = false);
       }
     }
   }
@@ -1038,37 +1096,6 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildImagePreview(String searchUrl) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: 100,
-          height: 100,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            image: DecorationImage(
-              image: NetworkImage(searchUrl),
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
-        Positioned(
-          top: -6,
-          right: -6,
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: const BoxDecoration(
-              color: Color(0xFF616161),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.close, color: Colors.white, size: 12),
-          ),
-        ),
-      ],
     );
   }
 }

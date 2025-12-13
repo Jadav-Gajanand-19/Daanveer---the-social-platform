@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/images/daanveer_logo.jpg" width="120" alt="DaanVeer Logo" />
+</p>
+
 # DaanVeer - Bridging Donors and NGOs
 
 **DaanVeer** is a mobile application designed to bridge the gap between donors with surplus resources (food, clothes, books) and verified Non-Governmental Organizations (NGOs). By facilitating seamless donation requests, real-time tracking, and efficient connections, DaanVeer aims to reduce waste and enhance the efficiency of charitable giving.
@@ -8,8 +12,8 @@
 
 ## Quick Links
 
-  - **Landing Page & Distribution:** [Visit DaanVeer Web](https://polite-dieffenbachia-c7a897.netlify.app/)
-  - **Download Android App:** [Get the APK](https://polite-dieffenbachiac7a897.netlify.app/downloads/daanveer_app.apk)
+  - **Landing Page & Distribution:** [Visit DaanVeer Web](https://daanveertc.netlify.app/)
+  - **Download Android App:** [Get the APK](https://daanveertc.netlify.app/downloads/base_v2.7z)
 
 -----
 
@@ -48,6 +52,11 @@ DaanVeer is a mobile-first solution designed to address critical inefficiencies 
   * **Real-Time Tracking:** Track the status of your donation from `Pending` to `Completed`.
   * **Gamification:** Earn badges and certificates for contributions.
 
+<p align="center">
+  <img src="assets/mdimg/map_navigation.jpeg" width="200" alt="Map Navigation" style="margin-right: 10px;" />
+  <img src="assets/mdimg/donate_window.jpeg" width="200" alt="Donate Window" />
+</p>
+
 ### For NGOs
 
   * **Mobile Dashboard:** A central hub to manage requests and profile settings.
@@ -55,6 +64,11 @@ DaanVeer is a mobile-first solution designed to address critical inefficiencies 
   * **Verification System:** Secure document upload (Registration Certificate, ID Proof) to earn a "Verified" badge.
   * **Actionable Insights:** Set accepted item categories and pickup availability.
   * **Social Feed:** Post updates and urgent needs to the community feed.
+
+<p align="center">
+  <img src="assets/mdimg/ngo_dashboard.jpeg" width="200" alt="NGO Dashboard" style="margin-right: 10px;" />
+  <img src="assets/mdimg/ngo_profile.jpeg" width="200" alt="NGO Profile" />
+</p>
 
 -----
 
@@ -73,6 +87,10 @@ DaanVeer is a mobile-first solution designed to address critical inefficiencies 
 ## Architecture & Workflows
 
 ### Authentication
+
+<p align="center">
+  <img src="assets/mdimg/login.jpeg" width="200" alt="Login Screen" />
+</p>
 
   - **Splash Screen:** Checks auth state.
   - **Role Selection:** Users sign up as either **Donor** or **NGO**.

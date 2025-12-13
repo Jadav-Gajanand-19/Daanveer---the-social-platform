@@ -139,204 +139,218 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
       ),
 
       // --- Body ---
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. Hero Banner
-            _buildHeroBanner(primaryColor),
-            const SizedBox(height: 24),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          // Re-fetch / Refresh streams
+          ref.invalidate(ngoRequestsStreamProvider);
+          ref.invalidate(donorDonationCountProvider);
+          // Optional: Add a small delay for visual feedback if stream is instant
+          await Future.delayed(const Duration(milliseconds: 800));
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. Hero Banner
+              _buildHeroBanner(primaryColor),
+              const SizedBox(height: 24),
 
-            // 2. Quick Actions
-            Row(
-              children: [
-                Expanded(
-                  child: _buildQuickActionCard(
-                    'Donate Now',
-                    Icons.volunteer_activism,
-                    primaryColor,
-                    true,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const DonateItemsScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildQuickActionCard(
-                    'Nearby NGOs',
-                    Icons.near_me,
-                    Colors.white,
-                    false,
-                    textColor: textColor,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const NearbyNgosMapScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildQuickActionCard(
-                    'Track',
-                    Icons.history,
-                    Colors.white,
-                    false,
-                    textColor: textColor,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const DonationTrackingScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // 3. Stats Row
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              // 2. Quick Actions
+              Row(
                 children: [
-                  donationCountAsync.when(
-                    data: (count) =>
-                        _buildStatItem('$count', 'DONATIONS', primaryColor),
-                    loading: () =>
-                        _buildStatItem('...', 'DONATIONS', primaryColor),
-                    error: (_, __) =>
-                        _buildStatItem('0', 'DONATIONS', primaryColor),
+                  Expanded(
+                    child: _buildQuickActionCard(
+                      'Donate Now',
+                      Icons.volunteer_activism,
+                      primaryColor,
+                      true,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const DonateItemsScreen(),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                  Container(height: 30, width: 1, color: Colors.grey[300]),
-                  _buildStatItem(
-                    '150+',
-                    'NGOS',
-                    primaryColor,
-                  ), // Ideally also dynamic
-                  Container(height: 30, width: 1, color: Colors.grey[300]),
-                  _buildStatItem('8k+', 'MEALS', primaryColor),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildQuickActionCard(
+                      'Nearby NGOs',
+                      Icons.near_me,
+                      Colors.white,
+                      false,
+                      textColor: textColor,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const NearbyNgosMapScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildQuickActionCard(
+                      'Track',
+                      Icons.history,
+                      Colors.white,
+                      false,
+                      textColor: textColor,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const DonationTrackingScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ],
               ),
-            ),
+              const SizedBox(height: 24),
 
-            const SizedBox(height: 32),
+              // 3. Stats Row
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 20,
+                  horizontal: 16,
+                ),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    donationCountAsync.when(
+                      data: (count) =>
+                          _buildStatItem('$count', 'DONATIONS', primaryColor),
+                      loading: () =>
+                          _buildStatItem('...', 'DONATIONS', primaryColor),
+                      error: (_, __) =>
+                          _buildStatItem('0', 'DONATIONS', primaryColor),
+                    ),
+                    Container(height: 30, width: 1, color: Colors.grey[300]),
+                    _buildStatItem(
+                      '150+',
+                      'NGOS',
+                      primaryColor,
+                    ), // Ideally also dynamic
+                    Container(height: 30, width: 1, color: Colors.grey[300]),
+                    _buildStatItem('8k+', 'MEALS', primaryColor),
+                  ],
+                ),
+              ),
 
-            // 4. What to donate?
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12.0),
-              child: Text(
-                'What to donate?',
+              const SizedBox(height: 32),
+
+              // 4. What to donate?
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12.0),
+                child: Text(
+                  'What to donate?',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              SingleChildScrollView(
+                controller: _scrollController,
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none, // Allow shadow to be visible
+                child: Row(
+                  children: [
+                    _buildCategoryItem(
+                      'Food',
+                      Icons.restaurant,
+                      const Color(0xFF5D4037),
+                      textColor,
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCategoryItem(
+                      'Clothes',
+                      Icons.checkroom,
+                      const Color(0xFF1565C0),
+                      textColor,
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCategoryItem(
+                      'Books',
+                      Icons.menu_book,
+                      const Color(0xFF6A1B9A),
+                      textColor,
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCategoryItem(
+                      'Toys',
+                      Icons.toys,
+                      const Color(0xFFF9A825),
+                      textColor,
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCategoryItem(
+                      'Shoes',
+                      Icons.hiking,
+                      const Color(0xFF4E342E),
+                      textColor,
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCategoryItem(
+                      'Stationery',
+                      Icons.edit,
+                      const Color(0xFF00695C),
+                      textColor,
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCategoryItem(
+                      'Medicines',
+                      Icons.medical_services,
+                      const Color(0xFFC62828),
+                      textColor,
+                    ),
+                    const SizedBox(width: 20),
+                    _buildCategoryItem(
+                      'Others',
+                      Icons.more_horiz,
+                      const Color(0xFF616161),
+                      textColor,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 32),
+
+              // 3.5 Live Needs & Stories
+              Text(
+                'Live Needs & Stories',
                 style: TextStyle(
                   color: textColor,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-            ),
-            SingleChildScrollView(
-              controller: _scrollController,
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none, // Allow shadow to be visible
-              child: Row(
-                children: [
-                  _buildCategoryItem(
-                    'Food',
-                    Icons.restaurant,
-                    const Color(0xFF5D4037),
-                    textColor,
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCategoryItem(
-                    'Clothes',
-                    Icons.checkroom,
-                    const Color(0xFF1565C0),
-                    textColor,
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCategoryItem(
-                    'Books',
-                    Icons.menu_book,
-                    const Color(0xFF6A1B9A),
-                    textColor,
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCategoryItem(
-                    'Toys',
-                    Icons.toys,
-                    const Color(0xFFF9A825),
-                    textColor,
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCategoryItem(
-                    'Shoes',
-                    Icons.hiking,
-                    const Color(0xFF4E342E),
-                    textColor,
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCategoryItem(
-                    'Stationery',
-                    Icons.edit,
-                    const Color(0xFF00695C),
-                    textColor,
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCategoryItem(
-                    'Medicines',
-                    Icons.medical_services,
-                    const Color(0xFFC62828),
-                    textColor,
-                  ),
-                  const SizedBox(width: 20),
-                  _buildCategoryItem(
-                    'Others',
-                    Icons.more_horiz,
-                    const Color(0xFF616161),
-                    textColor,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // 3.5 Live Needs & Stories
-            Text(
-              'Live Needs & Stories',
-              style: TextStyle(
-                color: textColor,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildLiveNeedsFeed(ref),
-            const SizedBox(height: 80), // Space for FAB
-          ],
+              const SizedBox(height: 16),
+              _buildLiveNeedsFeed(ref),
+              const SizedBox(height: 80), // Space for FAB
+            ],
+          ),
         ),
       ),
 
@@ -428,7 +442,7 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
   Widget _buildHeroBanner(Color accentColor) {
     return Container(
       width: double.infinity,
-      height: 180,
+      constraints: const BoxConstraints(minHeight: 180),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(

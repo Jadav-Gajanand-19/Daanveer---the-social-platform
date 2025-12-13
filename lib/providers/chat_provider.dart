@@ -54,6 +54,13 @@ class ChatService {
 
   // Send Message
   Future<void> sendMessage(String communityId, MessageModel message) async {
+    // If it's a mock ID, simulate success but don't save
+    if (communityId.startsWith('trending_') ||
+        communityId.startsWith('discover_')) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      return;
+    }
+
     final data = message.toMap();
     data['community_id'] = communityId;
 
@@ -62,12 +69,23 @@ class ChatService {
 
   // Stream Messages
   Stream<List<MessageModel>> getMessages(String communityId) {
-    return _supabase
-        .from('messages')
-        .stream(primaryKey: ['id'])
-        .eq('community_id', communityId)
-        .order('created_at', ascending: true)
-        .map((list) => list.map((m) => MessageModel.fromMap(m)).toList());
+    // If it's a mock ID (from trending/discover UI), don't query Supabase
+    if (communityId.startsWith('trending_') ||
+        communityId.startsWith('discover_')) {
+      return Stream.value([]);
+    }
+
+    try {
+      return _supabase
+          .from('messages')
+          .stream(primaryKey: ['id'])
+          .eq('community_id', communityId)
+          .order('created_at', ascending: true)
+          .map((list) => list.map((m) => MessageModel.fromMap(m)).toList());
+    } catch (e) {
+      // Return empty list on error
+      return Stream.value([]);
+    }
   }
 
   // Get Messages (Future)
