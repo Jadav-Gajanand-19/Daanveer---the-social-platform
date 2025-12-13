@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "897928373454",
+    "project_id": "daanveer-app-14915",
+    "storage_bucket": "daanveer-app-14915.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897928373454:android:45f2c07227ea0cf0a01c9f",
+        "android_client_info": {
+          "package_name": "com.daanveer.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7wt1kP-I3e52POdVwYtUHkFg19guBOaM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897928373454:android:1a0a2758465d7257a01c9f",
+        "android_client_info": {
+          "package_name": "com.example.daanveer_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7wt1kP-I3e52POdVwYtUHkFg19guBOaM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
