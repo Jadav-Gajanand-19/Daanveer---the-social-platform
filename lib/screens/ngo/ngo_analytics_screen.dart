@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/user_provider.dart';
+import '../../providers/donation_provider.dart';
 
 class NgoAnalyticsScreen extends ConsumerWidget {
   const NgoAnalyticsScreen({super.key});
@@ -157,200 +158,223 @@ class NgoAnalyticsScreen extends ConsumerWidget {
                             ),
                           ),
                           // Content
-                          Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                          FutureBuilder<Map<String, dynamic>>(
+                            future: ref
+                                .read(donationServiceProvider)
+                                .getNgoAnalytics(userModel?['id'] ?? ''),
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return const Center(
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+                              final data = snapshot.data ?? {};
+                              final month = data['month'] ?? 'This Month';
+                              final lives = data['lives_touched'] ?? 0;
+                              final food = data['food_distributed'] ?? 0;
+                              final currentYear = DateTime.now().year;
+
+                              return Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
                                   children: [
-                                    const Text(
-                                      'Community Impact',
-                                      style: TextStyle(
-                                        color: textMain,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 18,
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: primaryColor.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: const Text(
-                                        'This Month',
-                                        style: TextStyle(
-                                          color: primaryColor,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                // Stats Grid
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Container(
-                                        padding: const EdgeInsets.all(12),
-                                        decoration: BoxDecoration(
-                                          color: backgroundColor,
-                                          borderRadius: BorderRadius.circular(
-                                            12,
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text(
+                                          'Community Impact',
+                                          style: TextStyle(
+                                            color: textMain,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 18,
                                           ),
                                         ),
-                                        child: Column(
-                                          children: const [
-                                            Icon(
-                                              Icons.volunteer_activism,
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: primaryColor.withOpacity(
+                                              0.1,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '$month $currentYear',
+                                            style: const TextStyle(
                                               color: primaryColor,
-                                              size: 24,
-                                            ),
-                                            SizedBox(height: 4),
-                                            Text(
-                                              '1,204',
-                                              style: TextStyle(
-                                                fontSize: 24,
-                                                fontWeight: FontWeight.bold,
-                                                color: textMain,
-                                              ),
-                                            ),
-                                            Text(
-                                              'Lives Touched',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: textSub,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Container(
-                                        padding: const EdgeInsets.all(12),
-                                        decoration: BoxDecoration(
-                                          color: backgroundColor,
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        child: Column(
-                                          children: const [
-                                            Icon(
-                                              Icons.inventory_2_outlined,
-                                              color: primaryColor,
-                                              size: 24,
-                                            ),
-                                            SizedBox(height: 4),
-                                            Text(
-                                              '850kg',
-                                              style: TextStyle(
-                                                fontSize: 24,
-                                                fontWeight: FontWeight.bold,
-                                                color: textMain,
-                                              ),
-                                            ),
-                                            Text(
-                                              'Food Distributed',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: textSub,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                const Divider(height: 1),
-                                const SizedBox(height: 16),
-                                // Footer with View Report
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    // Stacked Avatars
-                                    SizedBox(
-                                      width: 120,
-                                      height: 32,
-                                      child: Stack(
-                                        children: [
-                                          _buildStackedAvatar(
-                                            0,
-                                            'https://i.pravatar.cc/100?img=1',
-                                          ),
-                                          _buildStackedAvatar(
-                                            20,
-                                            'https://i.pravatar.cc/100?img=2',
-                                          ),
-                                          _buildStackedAvatar(
-                                            40,
-                                            'https://i.pravatar.cc/100?img=3',
-                                          ),
-                                          Positioned(
-                                            left: 60,
-                                            child: Container(
-                                              width: 32,
-                                              height: 32,
-                                              decoration: BoxDecoration(
-                                                color: Colors.grey.shade100,
-                                                shape: BoxShape.circle,
-                                                border: Border.all(
-                                                  color: Colors.white,
-                                                  width: 2,
-                                                ),
-                                              ),
-                                              child: const Center(
-                                                child: Text(
-                                                  '+42',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: textSub,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    InkWell(
-                                      onTap: () {},
-                                      child: Row(
-                                        children: const [
-                                          Text(
-                                            'View Report',
-                                            style: TextStyle(
-                                              color: primaryColor,
-                                              fontSize: 14,
+                                              fontSize: 12,
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
-                                          SizedBox(width: 4),
-                                          Icon(
-                                            Icons.arrow_forward,
-                                            color: primaryColor,
-                                            size: 16,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 16),
+
+                                    // Stats Grid
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: backgroundColor,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                const Icon(
+                                                  Icons.volunteer_activism,
+                                                  color: primaryColor,
+                                                  size: 24,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  '$lives',
+                                                  style: const TextStyle(
+                                                    fontSize: 24,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: textMain,
+                                                  ),
+                                                ),
+                                                const Text(
+                                                  'Donations Received',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: textSub,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                        const SizedBox(width: 16),
+                                        Expanded(
+                                          child: Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: backgroundColor,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                const Icon(
+                                                  Icons.inventory_2_outlined,
+                                                  color: primaryColor,
+                                                  size: 24,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  '$food',
+                                                  style: const TextStyle(
+                                                    fontSize: 24,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: textMain,
+                                                  ),
+                                                ),
+                                                const Text(
+                                                  'Total Items',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: textSub,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 16),
+                                    const Divider(height: 1),
+                                    const SizedBox(height: 16),
+                                    // Footer with View Report
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        // Stacked Avatars
+                                        SizedBox(
+                                          width: 120,
+                                          height: 32,
+                                          child: Stack(
+                                            children: [
+                                              _buildStackedAvatar(
+                                                0,
+                                                'https://i.pravatar.cc/100?img=1',
+                                              ),
+                                              _buildStackedAvatar(
+                                                20,
+                                                'https://i.pravatar.cc/100?img=2',
+                                              ),
+                                              _buildStackedAvatar(
+                                                40,
+                                                'https://i.pravatar.cc/100?img=3',
+                                              ),
+                                              Positioned(
+                                                left: 60,
+                                                child: Container(
+                                                  width: 32,
+                                                  height: 32,
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.grey.shade100,
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
+                                                      color: Colors.white,
+                                                      width: 2,
+                                                    ),
+                                                  ),
+                                                  child: const Center(
+                                                    child: Text(
+                                                      '+42',
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: textSub,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        InkWell(
+                                          onTap: () {},
+                                          child: Row(
+                                            children: const [
+                                              Text(
+                                                'View Report',
+                                                style: TextStyle(
+                                                  color: primaryColor,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              SizedBox(width: 4),
+                                              Icon(
+                                                Icons.arrow_forward,
+                                                color: primaryColor,
+                                                size: 16,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                         ],
                       ),

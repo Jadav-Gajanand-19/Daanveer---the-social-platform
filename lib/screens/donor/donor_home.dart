@@ -243,9 +243,10 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
 
-            // 4. What to Donate Categories
+            const SizedBox(height: 32),
+
+            // 4. What to donate?
             Padding(
               padding: const EdgeInsets.only(bottom: 12.0),
               child: Text(
@@ -321,11 +322,11 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
 
-            // 5. Community Impact Feed
+            // 3.5 Live Needs & Stories
             Text(
-              'Community Impact',
+              'Live Needs & Stories',
               style: TextStyle(
                 color: textColor,
                 fontSize: 18,
@@ -333,25 +334,7 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
               ),
             ),
             const SizedBox(height: 16),
-            _buildImpactPost(
-              'Helping Hands NGO',
-              '2 hours ago • Mumbai',
-              'Thanks to our donors, we distributed 500+ meal kits today in the Dharavi area. Your small contributions make a huge difference! 🍲❤️',
-              'assets/images/impact1.jpg',
-              cardColor,
-              textColor,
-              subTextColor,
-            ),
-            const SizedBox(height: 16),
-            _buildImpactPost(
-              'Education For All',
-              '5 hours ago • Delhi',
-              'Received 200 textbooks and stationery sets. These will help children at the local shelter start their school year right! 📚✏️',
-              null,
-              cardColor,
-              textColor,
-              subTextColor,
-            ),
+            _buildLiveNeedsFeed(ref),
             const SizedBox(height: 80), // Space for FAB
           ],
         ),
@@ -634,81 +617,6 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
     );
   }
 
-  Widget _buildImpactPost(
-    String title,
-    String subtitle,
-    String content,
-    String? imagePath,
-    Color cardColor,
-    Color textColor,
-    Color subTextColor,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(
-                backgroundColor: Colors.grey,
-                child: Icon(Icons.person, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: textColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: subTextColor, fontSize: 11),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              const Icon(Icons.favorite_border, color: Colors.grey, size: 20),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            content,
-            style: TextStyle(color: textColor, fontSize: 13, height: 1.5),
-          ),
-          if (imagePath != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              height: 150,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.grey[200],
-                borderRadius: BorderRadius.circular(12),
-              ),
-              alignment: Alignment.center,
-              child: const Icon(Icons.image, size: 50, color: Colors.grey),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _buildBottomNavItem(
     IconData icon,
     String label,
@@ -750,6 +658,155 @@ class _DonorHomeState extends ConsumerState<DonorHome> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // --- Live Needs Feed Components ---
+
+  Widget _buildLiveNeedsFeed(WidgetRef ref) {
+    if (_selectedIndex != 0) return const SizedBox.shrink();
+
+    final requestsAsync = ref.watch(ngoRequestsStreamProvider);
+
+    return requestsAsync.when(
+      data: (requests) {
+        if (requests.isEmpty) {
+          return const Center(
+            child: Text('No active requests or stories yet.'),
+          );
+        }
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: requests.length,
+          itemBuilder: (context, index) {
+            final request = requests[index];
+            return _buildFeedCard(request);
+          },
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, stack) => Center(child: Text('Error: $err')),
+    );
+  }
+
+  Widget _buildFeedCard(Map<String, dynamic> request) {
+    final type = request['type'] ?? 'request';
+    final title = request['title'] ?? 'Untitled';
+    final content = request['content'] ?? '';
+    final images = List<String>.from(request['images'] ?? []);
+    final imageUrl = images.isNotEmpty
+        ? images.first
+        : 'https://via.placeholder.com/400x200?text=No+Image';
+
+    Color typeColor = Colors.blue;
+    String typeLabel = 'Request';
+    if (type == 'update') {
+      typeColor = Colors.orange;
+      typeLabel = 'Update';
+    } else if (type == 'story') {
+      typeColor = Colors.purple;
+      typeLabel = 'Story';
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Image
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            child: Image.network(
+              imageUrl,
+              height: 180,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                height: 180,
+                color: Colors.grey[200],
+                child: const Icon(Icons.broken_image, color: Colors.grey),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Type Badge
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: typeColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: typeColor.withOpacity(0.5)),
+                  ),
+                  child: Text(
+                    typeLabel.toUpperCase(),
+                    style: TextStyle(
+                      color: typeColor,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1F2937),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  content,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 14,
+                  ),
+                ),
+                if (type == 'request') ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const DonateItemsScreen(),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00A86B),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text(
+                        'Donate Now',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

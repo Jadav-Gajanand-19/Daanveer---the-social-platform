@@ -69,4 +69,45 @@ class DonationService {
 
     return List<Map<String, dynamic>>.from(response);
   }
+
+  // 6. Get NGO Analytics
+  Future<Map<String, dynamic>> getNgoAnalytics(String ngoId) async {
+    try {
+      // 1. Total Donations (Lives Touched proxy)
+      // Count donations where ngo_id is this NGO
+      final donationsResponse = await _supabase
+          .from('donations')
+          .select('quantity, status')
+          .eq('ngo_id', ngoId)
+      //.neq('status', 'pending') // Optional: include pending or not? Let's include everything assigned.
+      ;
+
+      int totalDonations = donationsResponse.length;
+      int totalQuantity = 0;
+
+      for (var d in donationsResponse) {
+        if (d['quantity'] != null) {
+          totalQuantity += (d['quantity'] as num).toInt();
+        }
+      }
+
+      // 2. Active Requests
+      final requestsResponse = await _supabase
+          .from('ngo_requests')
+          .select('id')
+          .eq('ngo_id', ngoId)
+          .eq('type', 'request');
+
+      int activeRequests = requestsResponse.length;
+
+      return {
+        'lives_touched': totalDonations,
+        'food_distributed': totalQuantity,
+        'active_requests': activeRequests,
+      };
+    } catch (e) {
+      print('Analytics Error: $e');
+      return {'lives_touched': 0, 'food_distributed': 0, 'active_requests': 0};
+    }
+  }
 }

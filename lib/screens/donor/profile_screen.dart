@@ -180,7 +180,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          'My Profile',
+          (_userData?['role'] == 'ngo') ? 'My NGO Profile' : 'My Profile',
           style: TextStyle(
             color: kTextMain,
             fontSize: 18,
@@ -321,6 +321,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ],
           ),
+          if (userRole == 'ngo') ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F5E9),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.verified, color: Colors.green, size: 16),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Verified Organization',
+                    style: TextStyle(
+                      color: Colors.green.shade700,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           const SizedBox(height: 32),
 
@@ -342,10 +367,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
               child: Column(
                 children: [
-                  _buildInputField('Full Name', _nameController, Icons.person),
+                  _buildInputField(
+                    userRole == 'ngo' ? 'NGO NAME' : 'FULL NAME',
+                    _nameController,
+                    Icons.person,
+                  ),
                   const SizedBox(height: 20),
                   _buildInputField(
-                    'Email Address',
+                    userRole == 'ngo' ? 'OFFICIAL EMAIL' : 'EMAIL ADDRESS',
                     _emailController,
                     Icons.mail,
                     keyboardType: TextInputType.emailAddress,
@@ -353,17 +382,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 20),
                   _buildInputField(
-                    'Phone Number',
+                    userRole == 'ngo' ? 'PHONE NUMBER' : 'PHONE NUMBER',
                     _phoneController,
                     Icons.call,
                     keyboardType: TextInputType.phone,
                   ),
                   const SizedBox(height: 20),
                   _buildInputField(
-                    'Location',
+                    userRole == 'ngo' ? 'LEGAL ADDRESS' : 'LOCATION',
                     _addressController,
                     Icons.location_on,
                   ),
+                  if (userRole == 'ngo') ...[
+                    const SizedBox(height: 20),
+                    _buildInputField(
+                      'REGISTRATION NUMBER',
+                      TextEditingController(text: '890-DEL-2023-1004'),
+                      Icons.verified_user,
+                      readOnly: true,
+                    ),
+                  ],
 
                   const SizedBox(height: 20),
                   Divider(color: Colors.grey.shade100),

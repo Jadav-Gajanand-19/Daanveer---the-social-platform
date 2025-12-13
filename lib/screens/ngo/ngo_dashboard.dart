@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/donation_provider.dart';
 import '../../utils/map_extensions.dart';
+import 'donation_requests_screen.dart';
+
+import 'create_request_screen.dart';
 import 'incoming_requests_screen.dart';
 import 'ngo_community_screen.dart';
 import 'ngo_analytics_screen.dart';
@@ -41,83 +44,50 @@ class _NgoDashboardState extends ConsumerState<NgoDashboard> {
     // Colors based on HTML design
     const primaryColor = Color(0xFF00A86B);
     const backgroundColor = Color(0xFFF5F8F7);
-    const textMain = Color(0xFF111A22);
-    const textSub = Color(0xFF57636C);
 
     return Scaffold(
       backgroundColor: backgroundColor,
-      body: Stack(
-        children: [
-          _screens[_selectedIndex],
-          // Floating Action Button
-          Positioned(
-            bottom: 96,
-            right: 20,
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: textMain,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.15),
-                    blurRadius: 30,
-                    offset: const Offset(0, 15),
-                    spreadRadius: -5,
-                  ),
-                ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Create Post (Coming Soon)"),
-                      ),
-                    );
-                  },
-                  customBorder: const CircleBorder(),
-                  child: const Icon(Icons.add, color: Colors.white, size: 28),
-                ),
-              ),
+      body: _screens[_selectedIndex],
+
+      // Floating Action Button
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const CreateRequestScreen(),
             ),
-          ),
-        ],
+          );
+        },
+        backgroundColor: primaryColor,
+        elevation: 4,
+        child: const Icon(Icons.add, color: Colors.white, size: 30),
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+
       // Bottom Navigation Bar
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Colors.grey.shade100)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 20,
-              offset: const Offset(0, -5),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 12,
-          bottom: 24,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _buildNavItem(Icons.grid_view_rounded, 'Feed', 0, primaryColor),
-            _buildNavItem(Icons.groups_rounded, 'Community', 1, primaryColor),
-            _buildNavItem(
-              Icons.bar_chart_rounded,
-              'Analytics',
-              2,
-              primaryColor,
-            ),
-            _buildNavItem(Icons.person_rounded, 'Profile', 3, primaryColor),
-          ],
+      bottomNavigationBar: BottomAppBar(
+        color: Colors.white,
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 8,
+        elevation: 10,
+        child: SizedBox(
+          height: 60,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _buildNavItem(Icons.grid_view_rounded, 'Feed', 0, primaryColor),
+              _buildNavItem(Icons.groups_rounded, 'Community', 1, primaryColor),
+              const SizedBox(width: 40), // Spacer for FAB
+              _buildNavItem(
+                Icons.bar_chart_rounded,
+                'Analytics',
+                2,
+                primaryColor,
+              ),
+              _buildNavItem(Icons.person_rounded, 'Profile', 3, primaryColor),
+            ],
+          ),
         ),
       ),
     );
@@ -133,24 +103,28 @@ class _NgoDashboardState extends ConsumerState<NgoDashboard> {
     return InkWell(
       onTap: () => _onItemTapped(index),
       borderRadius: BorderRadius.circular(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: isSelected ? activeColor : Colors.grey.shade400,
-            size: 26,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
               color: isSelected ? activeColor : Colors.grey.shade400,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
+              size: 26,
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? activeColor : Colors.grey.shade400,
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -263,10 +237,21 @@ class _NgoFeedTab extends ConsumerWidget {
                             color: Colors.grey.shade50,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
-                            Icons.notifications_outlined,
-                            color: textMain,
-                            size: 22,
+                          child: IconButton(
+                            icon: const Icon(
+                              Icons.notifications_outlined,
+                              color: textMain,
+                            ),
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const DonationRequestsScreen(),
+                                ),
+                              );
+                            },
+                            padding: EdgeInsets.zero,
                           ),
                         ),
                         Positioned(
@@ -633,38 +618,48 @@ class _NgoFeedTab extends ConsumerWidget {
                         const SizedBox(height: 16),
 
                         // Donation Cards - Using Static Data for exact replica
-                        _buildDonationCard(
-                          imageUrl:
-                              'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=200',
-                          category: 'FOOD',
-                          title: 'Fresh Vegetables Surplus',
-                          description:
-                              'Approx 15kg of fresh carrots and potatoes available for immediate pickup.',
-                          distance: '2.5 km away',
-                          time: '2h ago',
-                        ),
-                        const SizedBox(height: 16),
-                        _buildDonationCard(
-                          imageUrl:
-                              'https://images.unsplash.com/photo-1524578271613-d550eacf6090?w=200',
-                          category: 'BOOKS',
-                          title: 'School Textbooks (Gr 5-8)',
-                          description:
-                              'Box of mathematics and science textbooks in good condition.',
-                          distance: '4.1 km away',
-                          time: '5h ago',
-                        ),
-                        const SizedBox(height: 16),
-                        _buildDonationCard(
-                          imageUrl:
-                              'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?w=200',
-                          category: 'CLOTHES',
-                          title: 'Winter Jackets Bundle',
-                          description:
-                              'Assorted sizes of winter wear suitable for children aged 10-14.',
-                          distance: '1.8 km away',
-                          time: '1d ago',
-                        ),
+                        if (selectedFilter == 0 || selectedFilter == 1) ...[
+                          // Food
+                          _buildDonationCard(
+                            imageUrl:
+                                'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=200',
+                            category: 'FOOD',
+                            title: 'Fresh Vegetables Surplus',
+                            description:
+                                'Approx 15kg of fresh carrots and potatoes available for immediate pickup.',
+                            distance: '2.5 km away',
+                            time: '2h ago',
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        if (selectedFilter == 0 || selectedFilter == 3) ...[
+                          // Books
+                          _buildDonationCard(
+                            imageUrl:
+                                'https://images.unsplash.com/photo-1524578271613-d550eacf6090?w=200',
+                            category: 'BOOKS',
+                            title: 'School Textbooks (Gr 5-8)',
+                            description:
+                                'Box of mathematics and science textbooks in good condition.',
+                            distance: '4.1 km away',
+                            time: '5h ago',
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        if (selectedFilter == 0 || selectedFilter == 2) ...[
+                          // Clothes
+                          _buildDonationCard(
+                            imageUrl:
+                                'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?w=200',
+                            category: 'CLOTHES',
+                            title: 'Winter Jackets Bundle',
+                            description:
+                                'Assorted sizes of winter wear suitable for children aged 10-14.',
+                            distance: '1.8 km away',
+                            time: '1d ago',
+                          ),
+                          const SizedBox(height: 16),
+                        ],
 
                         // Dynamic donations from provider
                         donationsAsync.when(
@@ -681,10 +676,40 @@ class _NgoFeedTab extends ConsumerWidget {
                             child: Text('Error: $e'),
                           ),
                           data: (donations) {
-                            if (donations.isEmpty)
+                            // Apply Filter
+                            final filtered = selectedFilter == 0
+                                ? donations
+                                : donations.where((d) {
+                                    final cat =
+                                        d['category']
+                                            ?.toString()
+                                            .toLowerCase() ??
+                                        '';
+                                    final filter = filterOptions[selectedFilter]
+                                        .toLowerCase();
+                                    return cat == filter;
+                                  }).toList();
+
+                            if (filtered.isEmpty && selectedFilter == 4) {
+                              // Toys or empty
+                              if (selectedFilter != 0 &&
+                                  selectedFilter != 1 &&
+                                  selectedFilter != 2 &&
+                                  selectedFilter != 3) {
+                                return const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(20.0),
+                                    child: Text("No donations found"),
+                                  ),
+                                );
+                              }
+                              // If other static cards are shown, don't show empty msg?
+                              // Actually nice to show 'No additional donations' or just nothing.
                               return const SizedBox.shrink();
+                            }
+
                             return Column(
-                              children: donations.take(3).map((donation) {
+                              children: filtered.map((donation) {
                                 return Padding(
                                   padding: const EdgeInsets.only(top: 16),
                                   child: _buildDynamicDonationCard(donation),
@@ -693,7 +718,6 @@ class _NgoFeedTab extends ConsumerWidget {
                             );
                           },
                         ),
-
                         const SizedBox(height: 100),
                       ],
                     ),
@@ -892,7 +916,7 @@ class _NgoFeedTab extends ConsumerWidget {
     const textMain = Color(0xFF111A22);
     const textSub = Color(0xFF57636C);
 
-    String category = donation.category?.toString().toUpperCase() ?? 'OTHER';
+    String category = donation['category']?.toString().toUpperCase() ?? 'OTHER';
 
     return Container(
       decoration: BoxDecoration(
@@ -959,7 +983,7 @@ class _NgoFeedTab extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'Available: ${donation.items?.length ?? 0} Items',
+                          'Available: ${(donation['items'] as List?)?.length ?? 0} Items',
                           style: const TextStyle(
                             color: textMain,
                             fontWeight: FontWeight.bold,
@@ -977,7 +1001,7 @@ class _NgoFeedTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    donation.notes ?? 'No description available.',
+                    donation['notes'] ?? 'No description available.',
                     style: const TextStyle(color: textSub, fontSize: 14),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

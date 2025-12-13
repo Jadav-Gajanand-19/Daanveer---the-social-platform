@@ -49,7 +49,7 @@ class _SelectNgoScreenState extends ConsumerState<SelectNgoScreen> {
         'donor_name': userName,
         'ngo_id': ngoId,
         'ngo_name': ngoName,
-        'food_type': widget.donationData['category'],
+        'category': widget.donationData['category'],
         'items': widget.donationData['items'] as List<Map<String, dynamic>>?,
         'notes': widget.donationData['notes'],
         'status': 'pending',

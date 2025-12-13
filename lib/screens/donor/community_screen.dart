@@ -22,7 +22,10 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Community', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Community',
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: false, // Fix syntax
@@ -30,13 +33,18 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
           IconButton(
             icon: const Icon(Icons.search, color: Colors.black),
             onPressed: () {
-               // Focus on search or open search page
+              // Focus on search or open search page
             },
           ),
           IconButton(
             icon: Icon(Icons.add_circle, color: kPrimaryGreen),
             onPressed: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const CreateCommunityScreen()));
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const CreateCommunityScreen(),
+                ),
+              );
             },
           ),
           const SizedBox(width: 8),
@@ -65,34 +73,42 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: 24),
-            
+
             // Trending Communities Header
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                   const Text(
+                  const Text(
                     'Trending Communities',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   TextButton(
                     onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (context) => const AllCommunitiesScreen()));
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AllCommunitiesScreen(),
+                        ),
+                      );
                     },
-                    child: Text('See all', style: TextStyle(color: kPrimaryGreen)),
+                    child: Text(
+                      'See all',
+                      style: TextStyle(color: kPrimaryGreen),
+                    ),
                   ),
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 12),
-            
+
             // Trending List (Horizontal)
             SizedBox(
-              height: 280,
+              height: 300,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -115,14 +131,14 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                     'Clean City Squad',
                     'Weekly cleanup drives and awareness campaigns.',
                     '3.2k',
-                     const Color(0xFF9FA8DA), // Indigo-ish
+                    const Color(0xFF9FA8DA), // Indigo-ish
                   ),
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 32),
-            
+
             // Discover Header
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
@@ -131,9 +147,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Discover List (Vertical)
             ListView(
               shrinkWrap: true,
@@ -172,7 +188,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                   kPrimaryGreen,
                   true,
                 ),
-                 const SizedBox(height: 16),
+                const SizedBox(height: 16),
                 _buildDiscoverItem(
                   'Clean Water Project',
                   'Installing filters in rural areas.',
@@ -192,10 +208,15 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
     );
   }
 
-  Widget _buildTrendingCard(String title, String desc, String members, Color color) {
+  Widget _buildTrendingCard(
+    String title,
+    String desc,
+    String members,
+    Color color,
+  ) {
     return Container(
       width: 260,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -229,14 +250,21 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                   top: 10,
                   right: 10,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withOpacity(0.5),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
                       'Top Rated',
-                      style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -250,52 +278,74 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-               Container(
+              Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: kPrimaryGreen.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                 child: Text(
-                   members,
-                   style: TextStyle(fontSize: 12, color: kPrimaryGreen, fontWeight: FontWeight.bold),
-                 ),
-               ),
+                child: Text(
+                  members,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: kPrimaryGreen,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
             desc,
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 13, height: 1.4),
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 13,
+              height: 1.4,
+            ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+          const SizedBox(height: 12),
           const Spacer(),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () {
-                Navigator.push(context, MaterialPageRoute(builder: (context) => CommunityDetailScreen(
-                   communityId: 'trending_${title.hashCode}',
-                   name: title,
-                   members: "$members members",
-                   themeColor: color,
-                )));
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => CommunityDetailScreen(
+                      communityId: 'trending_${title.hashCode}',
+                      name: title,
+                      members: "$members members",
+                      themeColor: color,
+                    ),
+                  ),
+                );
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: kPrimaryGreen.withOpacity(0.1),
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 10),
               ),
               child: Text(
                 'View Group',
-                style: TextStyle(color: kPrimaryGreen, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: kPrimaryGreen,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -320,7 +370,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.grey.shade100),
-         boxShadow: [
+        boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.02),
             blurRadius: 10,
@@ -345,40 +395,53 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                   style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                   maxLines: 1,
-                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                 const SizedBox(height: 4),
-                 Text(
-                   members,
-                   style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
-                 ),
+                const SizedBox(height: 4),
+                Text(
+                  members,
+                  style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                ),
               ],
             ),
           ),
           const SizedBox(width: 8),
           ElevatedButton(
             onPressed: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => CommunityDetailScreen(
-                  communityId: 'discover_${title.hashCode}',
-                  name: title,
-                  members: members,
-              )));
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => CommunityDetailScreen(
+                    communityId: 'discover_${title.hashCode}',
+                    name: title,
+                    members: members,
+                  ),
+                ),
+              );
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: isPrimaryAction ? actionColor : actionColor,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
               foregroundColor: isPrimaryAction ? Colors.white : Colors.black87,
             ),
-            child: Text(actionText, style: const TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              actionText,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
